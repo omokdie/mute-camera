@@ -40,10 +40,7 @@ class CaptureTest {
         phone.find(By.text("소리 없이, 화질 그대로"), 15)
         phone.shot("01_처음화면")
         phone.tap(By.text("시작하기"))
-        // 옛 안드로이드는 저장공간 권한까지 두 번 묻는다
-        repeat(2) {
-            phone.maybe(By.res(Pattern.compile(".*:id/permission_allow_(foreground_only_)?button")), if (it == 0) 10 else 2)?.click()
-        }
+        answer("permission_allow_(foreground_only_)?button")
         phone.find(By.descStartsWith("사진 크기"), 20)
         Thread.sleep(1500)
         phone.shot("02_촬영화면")
@@ -54,14 +51,21 @@ class CaptureTest {
         assertNotNull(phone.maybe(By.desc("방금 찍은 사진 열기")))
     }
 
+    /** 권한을 묻는 창에 답한다. 창이 다 올라오기 전에 누르면 먹지 않아 사라질 때까지 누른다 (옛 안드로이드는 저장공간까지 두 번 묻는다) */
+    private fun answer(button: String) {
+        val what = By.res(Pattern.compile(".*:id/$button"))
+        phone.find(what, 10)
+        repeat(5) {
+            Thread.sleep(700)
+            phone.maybe(what, 1)?.let { runCatching { it.click() } } ?: return
+        }
+    }
+
     @Test fun b_denied() {
         phone.sh("pm clear $APP")
         phone.sh("am start -W -n $APP/.MainActivity")
         phone.tap(By.text("시작하기"))
-        // 묻는 창이 다 올라오기 전에 누르면 먹지 않아, 사라질 때까지 (옛 안드로이드는 두 번 묻는다)
-        val deny = By.res(Pattern.compile(".*:id/permission_deny_button"))
-        phone.find(deny, 10)
-        repeat(4) { phone.maybe(deny, 1)?.let { Thread.sleep(600); runCatching { it.click() }; Thread.sleep(600) } }
+        answer("permission_deny_button")
         phone.find(By.text("카메라 권한이 필요해요"))
         phone.shot("04_권한거절")
         phone.sh("pm grant $APP android.permission.CAMERA")

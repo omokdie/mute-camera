@@ -7,7 +7,7 @@
 화면 그림과 찍은 사진은 작은 JPEG 을 글자(base64)로 기록에 적어 둔다 (Artifacts 를 못 받는 곳에서도 볼 수 있게).
 꺼내기: python3 devicetest/shots.py <기록 파일> <폴더>
 """
-import base64, glob, os, re, subprocess, sys, time
+import base64, glob, os, re, subprocess, sys, threading, time
 
 APP = 'io.github.omokdie.mutecamera'
 TEST = APP + '.devicetest'
@@ -40,36 +40,43 @@ def install(name):
 
 
 def test(name, extra=''):
-    """시험 하나(클래스 또는 클래스#함수)를 돌리고 결과를 한 줄씩 적는다."""
+    """시험 하나(클래스 또는 클래스#함수)를 돌리고, 끝나는 대로 결과를 한 줄씩 적는다."""
     if only and not any(o in name for o in only):
         return
+    print(f'\n━━ {name} {extra}', flush=True)
     sh('logcat -c')
-    raw = sh(f'am instrument -w -r {extra} -e class {TEST}.{name} {RUNNER}', timeout=1500)
-    log = sh('logcat -d -s MuteTest:I').splitlines()
-    notes = [re.sub(r'^.*?MuteTest\s*: ', '    ', l) for l in log if 'MuteTest' in l]
-    print(f'\n━━ {name} {extra}')
-    print('\n'.join(notes))
-    ran, failed = 0, 0
-    # 시험마다 시작(1)과 끝(0 성공 · -1/-2 실패 · -3/-4 건너뜀)이 한 덩어리씩 온다
-    for block in re.split(r'(?=INSTRUMENTATION_STATUS: class=)', raw):
-        code = re.search(r'INSTRUMENTATION_STATUS_CODE: (-?\d+)', block)
-        method = re.search(r'INSTRUMENTATION_STATUS: test=(\S+)', block)
-        if not code or not method or code[1] == '1':
+    run = subprocess.Popen(['adb', 'shell', f'am instrument -w -r {extra} -e timeout_msec 240000 -e class {TEST}.{name} {RUNNER}'],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    limit = threading.Timer(1500, run.kill)
+    limit.start()
+    ran, failed, block, last, since, ended = 0, 0, '', '', time.time(), False
+    for line in run.stdout:
+        block += line
+        ended |= line.startswith('INSTRUMENTATION_CODE: -1')
+        # 시험마다 시작(1)과 끝(0 성공 · -1/-2 실패 · -3/-4 건너뜀)이 한 덩어리씩 온다
+        code = re.match(r'INSTRUMENTATION_STATUS_CODE: (-?\d+)', line)
+        if not code:
             continue
-        ran += 1
-        mark = {'0': '✓', '-3': '– 건너뜀', '-4': '– 해당 없음'}.get(code[1], '✗')
-        print(f'  {mark} {method[1]}')
-        if mark == '✗':
-            failed += 1
-            stack = re.search(r'INSTRUMENTATION_STATUS: stack=(.*?)(?=\nINSTRUMENTATION_)', block, re.S)
-            print('\n'.join('      ' + l for l in (stack[1] if stack else block).splitlines()[:14]))
-    if failed or not ran or 'INSTRUMENTATION_CODE: -1' not in raw:
+        method = re.search(r'INSTRUMENTATION_STATUS: test=(\S+)', block)
+        if method and code[1] != '1':
+            ran += 1
+            log = sh('logcat -d').splitlines()
+            sh('logcat -c')
+            print('\n'.join(re.sub(r'^.*?MuteTest\s*: ', '    ', l) for l in log if re.search(r'MuteTest\s*: ', l)))
+            mark = {'0': '✓', '-3': '– 건너뜀', '-4': '– 해당 없음'}.get(code[1], '✗')
+            print(f'  {mark} {method[1]} ({time.time() - since:.0f}초)', flush=True)
+            if mark == '✗':
+                failed += 1
+                stack = re.search(r'INSTRUMENTATION_STATUS: stack=(.*?)(?=\nINSTRUMENTATION_)', block, re.S)
+                print('\n'.join('      ' + l for l in (stack[1] if stack else block).splitlines()[:16]))
+                group(f'{name}#{method[1]} 기록', '\n'.join(l[:260] for l in log if re.search(
+                    r'MuteCamera|CameraX|CXCP|cameraserver|CameraService|Camera3|AndroidRuntime|FATAL|ANR|lowmemory|ActivityTaskManager: START|MediaProvider: (?!Restrict)', l))[-14000:])
+        since, last, block = time.time(), block, ''
+    limit.cancel()
+    if failed or not ran or not ended:
         bad.append(name)
-        if not ran or 'INSTRUMENTATION_CODE: -1' not in raw:
-            print('  ✗ 시험이 끝까지 돌지 못함\n' + raw[-1500:])
-        group(f'{name} 기록', '\n'.join(l[:300] for l in sh('logcat -d').splitlines()
-              if re.search(r'MuteCamera|CameraX|Camera2|cameraserver|CameraService|AndroidRuntime|FATAL|mutecamera|MediaProvider', l))[-24000:])
-    sys.stdout.flush()
+        if not ran or not ended:
+            print('  ✗ 시험이 끝까지 돌지 못함\n' + (block or last)[-1500:], flush=True)
 
 
 def tilt(x, y, z):

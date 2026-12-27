@@ -140,15 +140,15 @@ class MainActivity : ComponentActivity(), CameraEngine.Events {
 
     override fun onStart() {
         super.onStart()
-        if (!started && allowed()) {                       // 설정에서 권한을 켜고 돌아옴
-            hideWelcome()
-            begin(intent)
-        }
         loadLatest()
     }
 
     override fun onResume() {
         super.onResume()
+        if (!started && allowed()) {                       // 설정에서 권한을 켜고 돌아옴
+            hideWelcome()
+            begin(intent)
+        }
         hideBars()
         tilt.enable()
         stayAwake()
