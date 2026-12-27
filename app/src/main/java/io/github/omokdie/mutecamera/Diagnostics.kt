@@ -69,7 +69,7 @@ object Diagnostics {
         return listOfNotNull(
             "카메라 $id($facing) $level", "센서 ${sensor ?: "?"}", big, best.joinToString(" "),
             focal?.let { "초점거리 $it" }, zoom?.let { "줌 $it" }, inside?.let { "렌즈 $it" },
-            if (JPEG_R in formats) "JPEG_R" else null, extensions?.takeIf { it.isNotEmpty() }?.let { "확장 $it" },
+            if (JPEG_R in formats) "울트라HDR ${CameraEngine.jpegSizes(c, JPEG_R).firstOrNull()}" else null, extensions?.takeIf { it.isNotEmpty() }?.let { "확장 $it" },
         ).joinToString(" · ")
     }
 

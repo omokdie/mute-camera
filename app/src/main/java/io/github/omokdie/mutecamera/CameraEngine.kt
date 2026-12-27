@@ -1,6 +1,7 @@
 package io.github.omokdie.mutecamera
 
 import android.animation.ValueAnimator
+import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraMetadata
@@ -134,8 +135,11 @@ class CameraEngine(
         val sensorPixels = chars.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
             ?.let { it.width.toLong() * it.height } ?: 0L
         val ratios = PhotoSizes.ratios(sizes, sensorPixels).ifEmpty { listOf(Ratio.R4_3) }
-        val ultraHdr = Build.VERSION.SDK_INT >= 34 &&
-            ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR in ImageCapture.getImageCaptureCapabilities(info).supportedOutputFormats
+        /** 울트라 HDR 로도 찍을 수 있는 크기들. 안 되는 카메라는 비어 있음 */
+        val ultraHdr: List<PhotoSize> =
+            if (Build.VERSION.SDK_INT >= 34 && ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR in ImageCapture.getImageCaptureCapabilities(info).supportedOutputFormats)
+                jpegSizes(chars, ImageFormat.JPEG_R)
+            else emptyList()
     }
 
     fun start() {
@@ -177,8 +181,8 @@ class CameraEngine(
         forget()
         val mirrored = front && prefs.mirrorSelfie
         for (hdr in listOf(true, false)) {
-            // 울트라 HDR 은 되는 폰에서만. 뒤집어 저장할 때는 밝기 지도까지 뒤집을 수 없어 끈다.
-            if (hdr && (!prefs.ultraHdr || !known.ultraHdr || mirrored || mode != Mode.PHOTO || prefs.ultraHdrBroken(lens.id))) continue
+            // 울트라 HDR 은 화소가 줄지 않을 때만. 뒤집어 저장할 때는 밝기 지도까지 뒤집을 수 없어 끈다.
+            if (hdr && (!prefs.ultraHdr || wanted !in known.ultraHdr || mirrored || mode != Mode.PHOTO || prefs.ultraHdrBroken(lens.id))) continue
             try {
                 val preview = buildPreview(ratio)
                 val capture = buildCapture(known, ratio, wanted, hdr)
@@ -187,7 +191,10 @@ class CameraEngine(
                     else -> ExtensionSessionConfig(mode.extension, extensions ?: error("확장 없음"), preview, capture)
                 }
                 provider.unbindAll()
-                this.camera = provider.bindToLifecycle(owner, selector, config)
+                val camera = provider.bindToLifecycle(owner, selector, config)
+                val got = capture.resolutionInfo?.resolution
+                check(!hdr || got == null || PhotoSize(got.width, got.height) == wanted) { "울트라 HDR 로는 $got 뿐" }
+                this.camera = camera
                 this.capture = capture
                 ultraHdrOn = hdr
                 break
@@ -591,10 +598,9 @@ class CameraEngine(
         private val background = Executors.newSingleThreadExecutor { Thread(it, "카메라 알아보기") }
 
         /** 이 카메라가 내놓는 JPEG 크기 전부 (연사가 느려지는 고화소 포함) */
-        fun jpegSizes(chars: CameraCharacteristics): List<PhotoSize> {
+        fun jpegSizes(chars: CameraCharacteristics, format: Int = ImageFormat.JPEG): List<PhotoSize> {
             val map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: return emptyList()
-            val sizes = map.getOutputSizes(android.graphics.ImageFormat.JPEG).orEmpty().toList() +
-                map.getHighResolutionOutputSizes(android.graphics.ImageFormat.JPEG).orEmpty()
+            val sizes = map.getOutputSizes(format).orEmpty().toList() + map.getHighResolutionOutputSizes(format).orEmpty()
             return sizes.map { PhotoSize(it.width, it.height) }.distinct().sortedByDescending { it.pixels }
         }
     }
