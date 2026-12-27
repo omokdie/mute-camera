@@ -15,6 +15,7 @@ import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.TextView
 import androidx.core.graphics.Insets
 import androidx.core.graphics.createBitmap
 import androidx.core.view.children
@@ -133,7 +134,7 @@ class ScreensTest {
             FinderOverlay::class.java.getDeclaredMethod("focusAt", Float::class.java, Float::class.java, Boolean::class.java)
                 .apply { isAccessible = true }.invoke(glass, 520f, 700f, true)
             it.field<View>("banner").isVisible = true
-            it.field<android.widget.TextView>("bannerText").text = "새 버전 1.0.1"
+            it.field<TextView>("bannerText").text = "새 버전 1.0.1"
         }
         a.shoot("focus")
     }
@@ -172,6 +173,19 @@ class ScreensTest {
         Robolectric.buildActivity(SettingsActivity::class.java).setup().get().shoot("settings_night")
     }
 
+    /** 갤럭시에서 글자를 가장 크게 한 좁은 화면: 잘리는 글이 없어야 한다 */
+    @Test @Config(qualifiers = "w360dp-h780dp-xhdpi") fun biggestFont() {
+        RuntimeEnvironment.setFontScale(2f)
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        settings.shoot("big_settings")
+        checkTexts(settings)
+        Robolectric.buildActivity(MainActivity::class.java).setup().get().run { shoot("big_welcome"); checkTexts(this) }
+        val a = main(finder, Insets.of(0, 80, 0, 96)) { it.onZoom(1f); it.onNightHint(true) }
+        a.shoot("big_camera")
+        checkPlaces(a)
+        checkTexts(a)
+    }
+
     @Test fun updateDialog() {
         val a = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
         val prefs = Prefs(a)
@@ -205,6 +219,15 @@ class ScreensTest {
         val f = a.field<ImageView>("cover").parent as View
         assertEquals(layout.aspect.toDouble(), f.width.toDouble() / f.height, 0.01)
         for (row in layout.children.filterIsInstance<EvenRow>()) assertTrue(whole.contains(at(row)))
+    }
+
+    private fun checkTexts(a: Activity) {
+        for (t in a.window.decorView.descendants().filterIsInstance<TextView>().filter { it.isShown && it.text.isNotEmpty() && it.width > 0 }) {
+            val text = t.layout
+            assertTrue("글이 위아래로 잘림: ${t.text}", text.height <= t.height - t.compoundPaddingTop - t.compoundPaddingBottom + 1)
+            for (i in 0 until text.lineCount) assertTrue("글이 옆으로 잘림: ${t.text}", text.getLineMax(i) <= t.width - t.compoundPaddingLeft - t.compoundPaddingRight + 1)
+            assertEquals("글을 줄임표로 줄임: ${t.text}", 0, (0 until text.lineCount).sumOf { text.getEllipsisCount(it) })
+        }
     }
 
     private fun View.descendants(): Sequence<View> = sequence {

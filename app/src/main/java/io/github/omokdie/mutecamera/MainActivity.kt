@@ -762,8 +762,9 @@ class MainActivity : ComponentActivity(), CameraEngine.Events {
             setBackgroundColor(Color.BLACK)
             isClickable = true
         }
+        val big = resources.configuration.fontScale.coerceIn(1f, 1.4f)      // 여기는 읽는 화면이라 글자 크기 설정을 따른다
         fun text(size: Float, color: Int, weight: Int, id: Int, below: Int) = page.addView(
-            label(size, color, weight, getString(id)).apply { setLineSpacing(0f, 1.4f) },
+            label(size * big, color, weight, getString(id)).apply { setLineSpacing(0f, 1.4f) },
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { setMargins(dp(32), 0, dp(32), dp(below)) },
         )
         page.addView(ImageView(this).apply { setImageResource(R.mipmap.ic_launcher) }, LinearLayout.LayoutParams(dp(92), dp(92)).apply { bottomMargin = dp(28) })
@@ -776,7 +777,7 @@ class MainActivity : ComponentActivity(), CameraEngine.Events {
             text(15f, 0xFFB9C0C9.toInt(), 400, if (needed.size > 1) R.string.permission_body_storage else R.string.permission_body, 36)
         }
         page.addView(
-            label(16f, 0xFF0C0D10.toInt(), 700, getString(if (first) R.string.intro_start else if (blocked) R.string.permission_settings else R.string.permission_allow)).apply {
+            label(16f * big, 0xFF0C0D10.toInt(), 700, getString(if (first) R.string.intro_start else if (blocked) R.string.permission_settings else R.string.permission_allow)).apply {
                 background = ripple(round(Color.WHITE, dp(27).toFloat()), dp(27).toFloat(), 0x33000000)
                 minHeight = dp(54)
                 setPadding(dp(40), 0, dp(40), 0)
