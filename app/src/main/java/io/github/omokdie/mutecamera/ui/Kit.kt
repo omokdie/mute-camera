@@ -1,5 +1,6 @@
 package io.github.omokdie.mutecamera.ui
 
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
 import android.content.res.ColorStateList
@@ -8,8 +9,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.text.LineBreakConfig
+import android.graphics.text.LineBreaker
 import android.os.Build
-import android.text.Layout
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -53,13 +54,14 @@ fun weight(w: Int): Typeface = when {
     else -> Typeface.DEFAULT
 }
 
+@SuppressLint("InlinedApi")          // 줄 바꿈 상수는 숫자로 박혀서 옛 안드로이드에서도 된다
 fun Context.label(size: Float, color: Int = Color.WHITE, weight: Int = 500, text: CharSequence? = null) = TextView(this).apply {
     setTextSize(TypedValue.COMPLEX_UNIT_DIP, size)     // 촬영 화면은 자리가 정해져 있어 글꼴 크기 설정을 따르지 않음
     setTextColor(color)
     typeface = weight(weight)
     includeFontPadding = false
     gravity = Gravity.CENTER
-    breakStrategy = Layout.BREAK_STRATEGY_BALANCED
+    breakStrategy = LineBreaker.BREAK_STRATEGY_BALANCED
     keepWords()
     this.text = text
 }

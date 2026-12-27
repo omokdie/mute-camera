@@ -1,6 +1,7 @@
 package io.github.omokdie.mutecamera
 
 import android.content.Context
+import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraExtensionCharacteristics
 import android.hardware.camera2.CameraManager
@@ -49,7 +50,11 @@ object Diagnostics {
         val focal = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.joinToString("/")
         val inside = if (Build.VERSION.SDK_INT >= 28) c.physicalCameraIds.takeIf { it.isNotEmpty() }?.joinToString(",") else null
         val formats = c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)?.outputFormats?.toList().orEmpty()
-        val big = if (Build.VERSION.SDK_INT >= 31) c.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE_MAXIMUM_RESOLUTION) else null
+        // 50M · 200M 을 다른 앱에도 열어 준 휴대폰인지 (갤럭시는 대개 기본 카메라에만 열어 둔다)
+        val big = if (Build.VERSION.SDK_INT >= 31) c.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE_MAXIMUM_RESOLUTION)?.let { size ->
+            val open = c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION)?.getOutputSizes(ImageFormat.JPEG).orEmpty()
+            "고화소 센서 $size 열린 크기 ${open.take(3).joinToString("/").ifEmpty { "없음" }}"
+        } else null
         val extensions = if (Build.VERSION.SDK_INT >= 31) runCatching {
             manager.getCameraExtensionCharacteristics(id).supportedExtensions.joinToString(",") {
                 when (it) {
@@ -62,7 +67,7 @@ object Diagnostics {
             }
         }.getOrNull() else null
         return listOfNotNull(
-            "카메라 $id($facing) $level", "센서 ${sensor ?: "?"}", big?.let { "고화소 $it" }, best.joinToString(" "),
+            "카메라 $id($facing) $level", "센서 ${sensor ?: "?"}", big, best.joinToString(" "),
             focal?.let { "초점거리 $it" }, zoom?.let { "줌 $it" }, inside?.let { "렌즈 $it" },
             if (JPEG_R in formats) "JPEG_R" else null, extensions?.takeIf { it.isNotEmpty() }?.let { "확장 $it" },
         ).joinToString(" · ")

@@ -9,6 +9,10 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
+    <!-- 쓰지 않는 동영상 부품이 끌고 오는 권한은 뺀다 -->
+    <uses-permission
+        android:name="android.permission.ACCESS_NETWORK_STATE"
+        tools:node="remove" />
     <!--
         앱 안에서 APK 를 설치하는 권한(REQUEST_INSTALL_PACKAGES)은 넣지 않는다.
         GitHub 로 나눠 주는 앱에 이 권한이 있으면 구글 Play 프로텍트가 막는 일이 있다.

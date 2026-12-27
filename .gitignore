@@ -9,6 +9,8 @@ build/
 .gradle/
 .kotlin/
 dist/
+# 서명한 설치 파일: 릴리스 브랜치(build/<버전>)에만 git add -f 로
+ci/
 local.properties
 *.idsig
 
