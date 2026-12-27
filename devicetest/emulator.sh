@@ -25,7 +25,8 @@ DEV=$("$AVD" list device -c 2>/dev/null | grep -xE 'pixel_(9|8|7|6)' | sort -V |
 GPU=software FEATURE='-feature GLDirectMem,HasSharedSlotsHostMemoryAllocator'
 [ "$API" -lt 30 ] && DEV=pixel_3
 [ "$API" -lt 28 ] && GPU=swiftshader_indirect FEATURE=      # 안드로이드 8 은 새 그리기 방식으로는 켜지지 않는다
-emulator -version | head -1 || { echo '에뮬레이터가 실행되지 않아요'; ldd "$(command -v emulator)" | grep 'not found'; exit 1; }
+VERSION=$(emulator -version 2>&1) || { echo "에뮬레이터가 실행되지 않아요: $VERSION"; exit 1; }
+echo "${VERSION%%$'\n'*}"
 echo no | "$AVD" create avd -n mute -k "$IMAGE" -d "$DEV" --force > /dev/null
 printf 'hw.keyboard=no\nhw.ramSize=4096\nhw.gpu.enabled=yes\nhw.gpu.mode=%s\nhw.camera.back=emulated\nhw.camera.front=emulated\nhw.sensors.orientation=yes\nhw.accelerometer=yes\ndisk.dataPartition.size=6G\nshowDeviceFrame=no\n' $GPU >> "$ANDROID_AVD_HOME/mute.avd/config.ini"
 nohup emulator -avd mute -no-window -gpu $GPU -no-snapshot -noaudio -no-boot-anim \
