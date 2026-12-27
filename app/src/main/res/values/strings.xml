@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">뮤트 카메라</string>
+
+    <!-- 처음 화면 -->
+    <string name="intro_title">소리 없이, 화질 그대로</string>
+    <string name="intro_body">찰칵 소리를 내지 않고 카메라가 만든 원본 사진을 그대로 저장합니다. 화면 캡처가 아니라서 화소가 줄지 않습니다.</string>
+    <string name="intro_consent">다른 사람을 찍을 때는 꼭 동의를 받아 주세요.</string>
+    <string name="intro_start">시작하기</string>
+    <string name="permission_title">카메라 권한이 필요해요</string>
+    <string name="permission_body">사진을 찍으려면 카메라 사용을 허용해 주세요. 찍은 사진은 이 휴대폰에만 저장되고 어디로도 보내지 않습니다.</string>
+    <string name="permission_body_storage">사진을 찍어 갤러리에 저장하려면 카메라와 저장공간 사용을 허용해 주세요. 찍은 사진은 이 휴대폰에만 저장되고 어디로도 보내지 않습니다.</string>
+    <string name="permission_allow">허용하기</string>
+    <string name="permission_settings">설정에서 허용하기</string>
+
+    <!-- 촬영 화면 -->
+    <string name="shutter">사진 찍기</string>
+    <string name="shutter_cancel">타이머 취소</string>
+    <string name="flip">앞뒤 카메라 바꾸기</string>
+    <string name="open_photo">방금 찍은 사진 열기</string>
+    <string name="open_gallery">갤러리 열기</string>
+    <string name="settings">설정</string>
+    <string name="flash_off">플래시 끔</string>
+    <string name="flash_auto">플래시 자동</string>
+    <string name="flash_on">플래시 켬</string>
+    <string name="flash_screen">화면 플래시 켬</string>
+    <string name="timer_off">타이머 끔</string>
+    <string name="timer_on">타이머 %d초</string>
+    <string name="ratio_is">사진 비율 %s</string>
+    <string name="size_is">사진 크기 %1$s (%2$d×%3$d)</string>
+    <string name="size_only">이 비율에서 가장 큰 크기로 찍고 있어요 (%1$d×%2$d)</string>
+    <string name="zoom_to">%s배</string>
+    <string name="mode_photo">사진</string>
+    <string name="mode_hdr">HDR</string>
+    <string name="mode_night">야간</string>
+    <string name="night_hint">어두워요 · 야간으로 찍기</string>
+    <string name="hold_still">잠시 그대로 들고 계세요</string>
+    <string name="focus_locked">초점 · 밝기 고정</string>
+    <string name="update_banner">새 버전 %s</string>
+    <string name="update_dismiss">이 버전 알림 닫기</string>
+
+    <!-- 문제 -->
+    <string name="trouble_none">쓸 수 있는 카메라가 없어요</string>
+    <string name="trouble_busy">다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫으면 바로 켜집니다.</string>
+    <string name="trouble_disabled">휴대폰 설정에서 카메라 사용이 막혀 있어요. 빠른 설정의 ‘카메라 액세스’를 확인해 주세요.</string>
+    <string name="trouble_open">카메라를 열지 못했어요. 화면을 누르면 다시 시도합니다.</string>
+    <string name="notice_mode_failed">이 휴대폰에서는 쓸 수 없는 방식이에요</string>
+    <string name="shot_not_ready">카메라를 준비하는 중이에요</string>
+    <string name="shot_failed">사진을 찍지 못했어요. 다시 눌러 주세요.</string>
+    <string name="shot_closed">찍는 중에 카메라가 닫혔어요</string>
+    <string name="shot_save_failed">사진을 저장하지 못했어요</string>
+    <string name="shot_no_space">저장공간이 부족해서 저장하지 못했어요</string>
+    <string name="no_gallery">사진을 열 갤러리 앱을 찾지 못했어요</string>
+
+    <!-- 설정 -->
+    <string name="group_quality">화질</string>
+    <string name="best_quality">최고 화질로 저장</string>
+    <string name="best_quality_on">압축을 가장 적게 해요 (사진 한 장이 커져요)</string>
+    <string name="best_quality_off">용량을 줄여 저장해요 (눈으로는 거의 같아요)</string>
+    <string name="ultra_hdr">울트라 HDR</string>
+    <string name="ultra_hdr_body">밝은 부분을 더 환하게 보여 주는 정보를 함께 저장해요. 지원하는 화면에서만 다르게 보이고 다른 곳에서는 보통 사진과 같아요.</string>
+    <string name="ultra_hdr_none">이 휴대폰은 다른 앱에 울트라 HDR 촬영을 열어 주지 않아요</string>
+    <string name="mirror_selfie">셀카를 화면에 보이는 대로 저장</string>
+    <string name="mirror_selfie_body">좌우를 뒤집어 저장해요. 다시 압축하지 않아서 화질은 그대로예요.</string>
+    <string name="group_shoot">찍기</string>
+    <string name="grid">격자선</string>
+    <string name="volume_shutter">음량 버튼으로 찍기</string>
+    <string name="haptic">찍을 때 살짝 진동</string>
+    <string name="haptic_body">조용한 곳에서는 진동도 들릴 수 있어요</string>
+    <string name="group_save">저장</string>
+    <string name="own_album">‘뮤트 카메라’ 앨범에 따로 저장</string>
+    <string name="own_album_on">DCIM/뮤트 카메라 폴더에 저장해요</string>
+    <string name="own_album_off">기본 카메라 사진과 같은 곳(DCIM/Camera)에 저장해요</string>
+    <string name="group_trouble">소리가 난다면</string>
+    <string name="quiet_request">다른 방식으로 찍기</string>
+    <string name="quiet_request_body">보통은 켤 필요가 없어요. 이 앱으로 찍을 때 찰칵 소리가 나는 휴대폰에서만 켜 보세요. 화소는 같지만 어두운 곳에서 화질이 조금 떨어질 수 있어요.</string>
+    <string name="group_app">앱</string>
+    <string name="auto_update">새 버전 자동 확인</string>
+    <string name="auto_update_body">새 버전이 나오면 촬영 화면에 알려 드려요</string>
+    <string name="check_now">지금 확인</string>
+    <string name="checking">확인하는 중…</string>
+    <string name="up_to_date">최신 버전이에요 (%s)</string>
+    <string name="check_failed">확인하지 못했어요. 인터넷 연결을 확인해 주세요.</string>
+    <string name="version_now">지금 버전 %s</string>
+    <string name="version_new">새 버전 %1$s이 나왔어요 (지금 %2$s)</string>
+    <string name="diagnostics">진단 정보 복사</string>
+    <string name="diagnostics_body">문제가 있을 때 붙여 넣어 보내 주세요. 사진이나 개인 정보는 들어 있지 않아요.</string>
+    <string name="copied">복사했어요</string>
+    <string name="about">이 앱에 대해</string>
+    <string name="about_body">찍은 사진은 휴대폰에만 저장되고 어디로도 보내지 않아요. 인터넷은 새 버전을 확인할 때만 써요.\n\n사용한 공개 소프트웨어: AndroidX · CameraX, Material Symbols (Google, Apache License 2.0), Kotlin (JetBrains, Apache License 2.0)</string>
+    <string name="source">소스 코드 보기</string>
+    <string name="back">뒤로</string>
+    <string name="state_on">켜짐</string>
+    <string name="state_off">꺼짐</string>
+
+    <!-- 업데이트 창 -->
+    <string name="update_title">새 버전 %s</string>
+    <string name="update_how">받기를 누르면 브라우저에서 설치 파일을 받아요. 다 받으면 파일을 눌러 그대로 덮어 설치하면 됩니다. 설정은 그대로 남아요.</string>
+    <string name="update_get">받기</string>
+    <string name="update_later">나중에</string>
+    <string name="no_browser">브라우저를 찾지 못했어요</string>
+    <string name="ok">확인</string>
+
+    <!-- 앱 아이콘을 길게 눌렀을 때 -->
+    <string name="shortcut_selfie">셀카</string>
+</resources>

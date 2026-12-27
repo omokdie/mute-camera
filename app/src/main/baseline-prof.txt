@@ -1,0 +1,6 @@
+# 앱을 깔고 나서 자주 쓰는 길(켜기 · 찍기)을 미리 기계어로 바꿔 두게 하는 목록.
+# 플레이스토어를 거치지 않고 깔아도 ProfileInstaller 가 휴대폰에 전해 준다.
+Lio/github/omokdie/mutecamera/**;
+HSPLio/github/omokdie/mutecamera/**->**(**)**
+Landroidx/camera/**;
+HSPLandroidx/camera/**->**(**)**

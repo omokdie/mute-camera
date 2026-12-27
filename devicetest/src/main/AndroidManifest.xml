@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 앱이 갤러리에 넣은 사진을 읽어 검사하려고 -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- 옛 방식(Camera1)으로 일부러 소리 나게 찍어, 소리를 잡아내는 방법이 맞는지 확인하려고 -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <queries>
+        <package android:name="io.github.omokdie.mutecamera" />
+    </queries>
+
+    <application android:requestLegacyExternalStorage="true" />
+</manifest>

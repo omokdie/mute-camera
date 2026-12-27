@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_bg">#FFFFFFFF</color>
+    <color name="accent">#FF0E9F6E</color>
+    <!-- 설정 화면 -->
+    <color name="page">#FFF2F4F6</color>
+    <color name="card">#FFFFFFFF</color>
+    <color name="ink">#FF15181C</color>
+    <color name="ink_soft">#FF6A727C</color>
+    <color name="line">#FFE6E9ED</color>
+    <color name="track_off">#FFC3C9D0</color>
+</resources>

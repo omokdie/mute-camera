@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="selfie"
+        android:icon="@drawable/ic_shortcut_selfie"
+        android:shortcutShortLabel="@string/shortcut_selfie">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="io.github.omokdie.mutecamera.MainActivity"
+            android:targetPackage="io.github.omokdie.mutecamera">
+            <extra android:name="front" android:value="true" />
+        </intent>
+    </shortcut>
+</shortcuts>

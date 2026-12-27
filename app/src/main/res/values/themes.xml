@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        soundEffectsEnabled=false: 휴대폰의 '터치 소리' 설정이 켜져 있어도 이 앱의 단추에서는 소리가 나지 않게.
+        코드로 만드는 단추는 Ui.kt 의 silence() 가 한 번 더 끈다.
+    -->
+    <style name="Theme.Camera" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:soundEffectsEnabled">false</item>
+        <item name="android:alertDialogTheme">@style/Theme.Dialog</item>
+    </style>
+
+    <style name="Theme.Settings" parent="Theme.Settings.Base">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:soundEffectsEnabled">false</item>
+        <item name="android:alertDialogTheme">@style/Theme.Dialog</item>
+    </style>
+    <style name="Theme.Settings.Base" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.Dialog" parent="Theme.Dialog.Base">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:soundEffectsEnabled">false</item>
+        <item name="android:windowBackground">@drawable/dialog</item>
+    </style>
+    <style name="Theme.Dialog.Base" parent="android:Theme.Material.Light.Dialog.Alert" />
+</resources>
