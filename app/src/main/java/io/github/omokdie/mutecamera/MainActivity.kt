@@ -523,11 +523,13 @@ class MainActivity : ComponentActivity(), CameraEngine.Events {
 
     private fun tick() {
         if (ticking == 0) {
+            glass.keep = false
             count.isVisible = false
             shutter.stop = false
             shutter.contentDescription = getString(R.string.shutter)
             return take()
         }
+        glass.keep = true
         shutter.stop = true
         shutter.contentDescription = getString(R.string.shutter_cancel)
         count.text = "$ticking"
@@ -544,6 +546,7 @@ class MainActivity : ComponentActivity(), CameraEngine.Events {
         if (ticking == 0 && !shutter.stop) return
         handler.removeCallbacks(ticker)
         ticking = 0
+        glass.keep = false
         count.isVisible = false
         shutter.stop = false
         shutter.contentDescription = getString(R.string.shutter)

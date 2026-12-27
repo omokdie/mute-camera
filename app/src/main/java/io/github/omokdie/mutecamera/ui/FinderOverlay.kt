@@ -27,6 +27,10 @@ class FinderOverlay(context: Context) : View(context) {
     var onZoomEnd: () -> Unit = {}
     var canExpose = false
 
+    /** 타이머가 도는 동안에는 맞춰 둔 초점 · 밝기가 풀리지 않게 */
+    var keep = false
+        set(v) { if (field != v) { field = v; if (fx >= 0) stay() } }
+
     var grid = false
         set(v) { field = v; invalidate() }
 
@@ -110,7 +114,7 @@ class FinderOverlay(context: Context) : View(context) {
     /** 고정하지 않은 초점은 만지지 않고 몇 초가 지나면 저절로 풀린다 */
     private fun stay() {
         removeCallbacks(fade)
-        if (!held) postDelayed(fade, 4000)
+        if (!held && !keep) postDelayed(fade, 4000)
     }
 
     fun clearFocus(animated: Boolean) {

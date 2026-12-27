@@ -139,6 +139,7 @@ class CameraEngine(
     }
     private val handler = Handler(Looper.getMainLooper())
     private var taking = 0
+    private var letGo = false
     private var screen = Lifecycle.State.INITIALIZED
     private val catchUp = Runnable { life.lifecycle.currentState = screen }
 
@@ -152,7 +153,9 @@ class CameraEngine(
     /** 카메라에서 사진을 받음(또는 실패) = 이 장 때문에 카메라를 붙들 까닭이 없어짐 */
     private fun taken() {
         taking--
-        if (taking == 0 && !screen.isAtLeast(Lifecycle.State.STARTED)) follow(screen)
+        if (taking > 0) return
+        if (letGo) unfocus()
+        if (!screen.isAtLeast(Lifecycle.State.STARTED)) follow(screen)
     }
 
     init {
@@ -503,6 +506,7 @@ class CameraEngine(
     /** 화면의 (x, y) 에 초점 · 밝기 · 색을 맞춘다. [unfocus] 할 때까지 그대로 (언제 풀지는 화면의 고리가 정한다) */
     fun focus(x: Float, y: Float, done: (Boolean) -> Unit) {
         val camera = camera ?: return done(false)
+        letGo = false
         expose(0)
         val point = view.meteringPointFactory.createPoint(x, y)
         val action = FocusMeteringAction.Builder(point).disableAutoCancel().build()
@@ -511,6 +515,9 @@ class CameraEngine(
     }
 
     fun unfocus() {
+        // 찍는 중에 풀면 맞춰 둔 초점 · 밝기가 그 사진에 담기지 않을 수 있다 → 받은 다음에
+        letGo = taking > 0
+        if (letGo) return
         expose(0)
         camera?.cameraControl?.cancelFocusAndMetering()
     }

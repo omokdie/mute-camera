@@ -65,6 +65,23 @@ class FinderOverlayTest {
         assertEquals("풀림", log.last())
     }
 
+    @Test fun `타이머가 도는 동안에는 풀리지 않는다`() {
+        touch(300f to 400f)
+        idle(2000)
+        glass.keep = true
+        idle(10_000)
+        assertEquals(listOf("초점 300,400"), log)
+        glass.keep = false
+        idle(3000)
+        assertEquals(1, log.size)
+        idle(2000)
+        assertEquals("풀림", log.last())
+        // 초점을 잡지 않았을 때는 아무 일도 없다
+        glass.keep = true; glass.keep = false
+        idle(6000)
+        assertEquals(2, log.size)
+    }
+
     @Test fun `길게 누르면 풀라고 할 때까지 고정`() {
         touch(300f to 400f, hold = 900)
         assertEquals(listOf("초점 300,400 고정"), log)
