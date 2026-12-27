@@ -70,6 +70,16 @@ object PhotoSizes {
         minOf(best.width, best.height) >= minOf(four.width, four.height) * if (r == Ratio.R1_1) 0.9 else 0.5
     }
 
+    /**
+     * 아직 비율을 고르지 않았을 때 쓸 비율 = 화소가 가장 많은 비율. 거의 모든 폰에서 3:4 이지만,
+     * 센서 자체가 16:9 인 카메라에서 3:4 로 찍으면 화소를 버리게 된다. 엇비슷하면 3:4.
+     */
+    fun widest(ratios: List<Ratio>, all: Collection<PhotoSize>, sensorPixels: Long): Ratio {
+        val pixels = ratios.associateWith { default(all, it, sensorPixels)?.pixels ?: 0 }
+        val best = pixels.maxByOrNull { it.value } ?: return Ratio.R4_3
+        return if ((pixels[Ratio.R4_3] ?: 0) * 1.15 >= best.value) Ratio.R4_3 else best.key
+    }
+
     private fun fitting(all: Collection<PhotoSize>, ratio: Ratio) =
         all.filter(ratio::matches).distinct().sortedByDescending { it.pixels }
 }

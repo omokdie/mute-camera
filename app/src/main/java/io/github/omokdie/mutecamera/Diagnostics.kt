@@ -19,7 +19,7 @@ object Diagnostics {
     fun text(context: Context, prefs: Prefs): String = buildString {
         appendLine("뮤트 카메라 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         appendLine("${Build.MANUFACTURER} ${Build.MODEL} · 안드로이드 ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.DISPLAY}")
-        appendLine("설정: 비율 ${prefs.ratio} 화질 ${if (prefs.bestQuality) 100 else 95} 울트라HDR ${prefs.ultraHdr} 뒤집기 ${prefs.mirrorSelfie} 다른방식 ${prefs.quietRequest}")
+        appendLine("설정: 비율 ${prefs.ratio?.label ?: "기본"} 화질 ${if (prefs.bestQuality) 100 else 95} 울트라HDR ${prefs.ultraHdr} 뒤집기 ${prefs.mirrorSelfie} 다른방식 ${prefs.quietRequest}")
         if (prefs.lastShot.isNotEmpty()) appendLine("마지막 촬영: ${prefs.lastShot}")
         val manager = context.getSystemService(CameraManager::class.java)
         val ids = runCatching { manager.cameraIdList.toList() }.getOrElse { appendLine("카메라 목록을 읽지 못함: $it"); emptyList() }

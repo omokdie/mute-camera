@@ -8,6 +8,8 @@ import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.util.Size
@@ -36,6 +38,9 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.ln
@@ -124,6 +129,36 @@ class CameraEngine(
     private var pendingZoom: Float? = null
 
     private val main = ContextCompat.getMainExecutor(owner)
+
+    /**
+     * 카메라의 수명. 화면(액티비티)을 그대로 따라가되, 찍는 중에 떠나면 그 사진을 받을 때까지만 조금 더 산다.
+     * 셔터를 누르자마자 화면을 끄거나 홈으로 나가도 사진이 남는다.
+     */
+    private val life = object : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry(this)
+    }
+    private val handler = Handler(Looper.getMainLooper())
+    private var taking = 0
+    private var screen = Lifecycle.State.INITIALIZED
+    private val catchUp = Runnable { life.lifecycle.currentState = screen }
+
+    private fun follow(state: Lifecycle.State) {
+        screen = state
+        handler.removeCallbacks(catchUp)
+        if (taking == 0 || state.isAtLeast(Lifecycle.State.STARTED)) catchUp.run()
+        else handler.postDelayed(catchUp, LINGER)
+    }
+
+    /** 카메라에서 사진을 받음(또는 실패) = 이 장 때문에 카메라를 붙들 까닭이 없어짐 */
+    private fun taken() {
+        taking--
+        if (taking == 0 && !screen.isAtLeast(Lifecycle.State.STARTED)) follow(screen)
+    }
+
+    init {
+        owner.lifecycle.addObserver(LifecycleEventObserver { _, event -> follow(event.targetState) })
+    }
+
     private val facts = HashMap<String, Facts>()
     private val lenses = HashMap<Boolean, List<Lens>>()
     private val modes = HashMap<String, List<Mode>>()
@@ -174,7 +209,7 @@ class CameraEngine(
         lensId = lens.id
         val selector = Camera2Interop.getCameraSelectorFromCameraId(lens.id)
         val known = factsOf(lens.id)
-        val ratio = prefs.ratio.takeIf { it in known.ratios } ?: known.ratios.first()
+        val ratio = prefs.ratio?.takeIf { it in known.ratios } ?: PhotoSizes.widest(known.ratios, known.sizes, known.sensorPixels)
         val wanted = prefs.size(lens.id, ratio)?.takeIf { it in known.sizes }
             ?: PhotoSizes.default(known.sizes, ratio, known.sensorPixels)
 
@@ -191,7 +226,7 @@ class CameraEngine(
                     else -> ExtensionSessionConfig(mode.extension, extensions ?: error("확장 없음"), preview, capture)
                 }
                 provider.unbindAll()
-                val camera = provider.bindToLifecycle(owner, selector, config)
+                val camera = provider.bindToLifecycle(life, selector, config)
                 val got = capture.resolutionInfo?.resolution
                 check(!hdr || got == null || PhotoSize(got.width, got.height) == wanted) { "울트라 HDR 로는 $got 뿐" }
                 this.camera = camera
@@ -411,7 +446,7 @@ class CameraEngine(
     fun changeSize(to: PhotoSize) {
         val id = lensId ?: return
         val known = factsOf(id)
-        val ratio = finder?.ratio ?: prefs.ratio
+        val ratio = finder?.ratio ?: return
         // 기본값을 고르면 '기본'으로 되돌려 둔다 (다음에 기준이 바뀌어도 따라가게)
         prefs.setSize(id, ratio, to.takeIf { it != PhotoSizes.default(known.sizes, ratio, known.sensorPixels) })
         bind()
@@ -523,6 +558,7 @@ class CameraEngine(
         val pressed = SystemClock.elapsedRealtime()
         var opened = 0L
         saving.incrementAndGet()
+        taking++
         capture.takePicture(receiver, object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureStarted() {
                 opened = SystemClock.elapsedRealtime()
@@ -536,10 +572,11 @@ class CameraEngine(
                 val bytes = try {
                     image.use { it.planes[0].buffer.run { rewind(); ByteArray(remaining()).also(::get) } }
                 } catch (e: Throwable) {
+                    main.execute(::taken)
                     return fail(R.string.shot_failed, e)
                 }
                 val received = SystemClock.elapsedRealtime()
-                main.execute(shot::captured)
+                main.execute { taken(); shot.captured() }
                 writer.execute { store(bytes, degrees, received) }
             }
 
@@ -569,6 +606,7 @@ class CameraEngine(
             }
 
             override fun onError(e: ImageCaptureException) {
+                main.execute(::taken)
                 // 찍는 사이에 앱을 벗어나 카메라가 닫힌 것은 고장이 아니다
                 fail(if (e.imageCaptureError == ImageCapture.ERROR_CAMERA_CLOSED) R.string.shot_closed else R.string.shot_failed, e)
             }
@@ -590,6 +628,8 @@ class CameraEngine(
 
     companion object {
         private const val TAG = "MuteCamera"
+        /** 화면을 떠난 뒤 찍던 사진을 기다려 주는 가장 긴 시간 (야간 처리는 몇 초가 걸린다) */
+        private const val LINGER = 8000L
         const val THUMBNAIL = 192
 
         // 앱을 벗어나도 저장은 끝까지 하도록 화면(액티비티)과 상관없이 산다

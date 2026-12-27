@@ -11,7 +11,10 @@ class Prefs(context: Context) {
     val store: SharedPreferences = context.getSharedPreferences("camera", Context.MODE_PRIVATE)
 
     // ── 촬영 ──
-    var ratio by choice("ratio", Ratio.R4_3)
+    /** 사용자가 고른 비율. 고른 적이 없으면 null → 카메라마다 화소가 가장 많은 비율 */
+    var ratio: Ratio?
+        get() = store.getString("ratio", null)?.let { name -> Ratio.entries.firstOrNull { it.name == name } }
+        set(v) = store.edit { putString("ratio", v?.name) }
     var flash by choice("flash", Flash.OFF)
     var timer by number("timer", 0)
     var grid by flag("grid", false)

@@ -5,9 +5,16 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageFormat
+import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureRequest
+import android.media.ImageReader
 import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import android.provider.MediaStore
 import android.util.Size
 import androidx.exifinterface.media.ExifInterface
@@ -18,6 +25,8 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.io.File
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 import kotlin.math.abs
 
@@ -51,7 +60,12 @@ class Phone {
     fun fresh() {
         sh("pm clear $APP")
         sh("pm grant $APP android.permission.CAMERA")
-        if (android.os.Build.VERSION.SDK_INT <= 28) sh("pm grant $APP android.permission.WRITE_EXTERNAL_STORAGE")
+        allowStorage()
+    }
+
+    /** 안드로이드 9 까지는 저장공간 권한이 한 묶음(읽기 · 쓰기)이라, 사람이 허용하면 둘 다 켜진다. */
+    fun allowStorage() {
+        if (Build.VERSION.SDK_INT <= 28) for (what in listOf("READ", "WRITE")) sh("pm grant $APP android.permission.${what}_EXTERNAL_STORAGE")
     }
 
     fun find(what: BySelector, seconds: Int = 8): UiObject2 = device.wait(Until.findObject(what), seconds * 1000L)
@@ -82,12 +96,18 @@ class Phone {
     fun setting(title: String, on: Boolean) {
         tap(By.desc("설정"))
         find(By.text("화질"))
-        var row = maybe(By.text(title), 1)
-        repeat(4) { if (row == null) { device.swipe(540, device.displayHeight * 3 / 4, 540, device.displayHeight / 4, 20); row = maybe(By.text(title), 1) } }
-        checkNotNull(row) { "설정에 $title 없음: ${screen()}" }
-        val line = row!!.parent.parent
-        val switch = line.findObject(By.checkable(true)) ?: line.findObject(By.clazz("android.widget.Switch"))
-        if (switch.isChecked != on) { line.click(); Thread.sleep(300) }
+        // 줄의 글만 화면 끝에 걸치고 스위치는 아직 가려져 있을 수 있어, 둘 다 보일 때까지 조금씩 올린다
+        fun switch() = maybe(By.text(title), 1)?.parent?.parent?.findObject(By.checkable(true))
+        var switch = switch()
+        repeat(8) {
+            if (switch == null) {
+                device.swipe(device.displayWidth / 2, device.displayHeight * 6 / 10, device.displayWidth / 2, device.displayHeight * 3 / 10, 30)
+                Thread.sleep(400)
+                switch = switch()
+            }
+        }
+        val found = checkNotNull(switch) { "설정에 $title 없음: ${screen()}" }
+        if (found.isChecked != on) { found.parent.click(); Thread.sleep(300) }
         device.pressBack()
         find(SHUTTER)
         Thread.sleep(1500)
@@ -95,7 +115,7 @@ class Phone {
 
     // ── 갤러리 ──
 
-    class Photo(val id: Long, val uri: Uri, val name: String, val folder: String, val bytes: ByteArray, val takenAt: Long, val columns: Size, val orientation: Int) {
+    inner class Photo(val id: Long, val uri: Uri, val name: String, val folder: String, val bytes: ByteArray, val takenAt: Long, val columns: Size, val orientation: Int) {
         val size: Size by lazy {
             BitmapFactory.Options().run {
                 inJustDecodeBounds = true
@@ -107,18 +127,7 @@ class Phone {
 
         fun decode(): Bitmap = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)) { "풀리지 않는 사진 $name" }
 
-        /** 밝기 양자화 표의 평균. 압축 100 이면 1, 95 면 5 안팎, 화면 캡처 앱이 흔히 쓰는 80 이면 20 안팎 */
-        fun quantizer(): Double {
-            var p = 2
-            while (p + 4 < bytes.size) {
-                val marker = bytes[p + 1].toInt() and 0xFF
-                val length = ((bytes[p + 2].toInt() and 0xFF) shl 8) or (bytes[p + 3].toInt() and 0xFF)
-                if (marker == 0xDB) return (0 until 64).map { bytes[p + 5 + it].toInt() and 0xFF }.average()
-                if (marker == 0xDA) break
-                p += 2 + length
-            }
-            error("양자화 표가 없음")
-        }
+        fun quantizer() = quantizer(bytes)
 
         override fun toString() = "$folder$name $size EXIF회전 $orientation ${bytes.size / 1024}KB"
     }
@@ -130,7 +139,7 @@ class Phone {
 
     /** [after] 다음에 앱이 넣은 사진들 */
     fun photosAfter(after: Long): List<Photo> {
-        val modern = android.os.Build.VERSION.SDK_INT >= 29
+        val modern = Build.VERSION.SDK_INT >= 29
         val columns = arrayOf("_id", "_display_name", if (modern) "relative_path" else "_data", "datetaken", "width", "height", "orientation")
         return context.contentResolver.query(images, columns, "_id > ?", arrayOf("$after"), "_id ASC")!!.use { c ->
             generateSequence { if (c.moveToNext()) c else null }.map {
@@ -163,6 +172,19 @@ class Phone {
         return waitPhotos(before).last()
     }
 
+    /** 밝기 양자화 표의 평균 = 얼마나 뭉갰나. 압축 100 이면 1, 95 면 5 안팎, 80 이면 20 안팎 */
+    fun quantizer(jpeg: ByteArray): Double {
+        var p = 2
+        while (p + 4 < jpeg.size) {
+            val marker = jpeg[p + 1].toInt() and 0xFF
+            val length = ((jpeg[p + 2].toInt() and 0xFF) shl 8) or (jpeg[p + 3].toInt() and 0xFF)
+            if (marker == 0xDB) return (0 until 64).map { jpeg[p + 5 + it].toInt() and 0xFF }.average()
+            if (marker == 0xDA) break
+            p += 2 + length
+        }
+        error("양자화 표가 없음")
+    }
+
     // ── 이 휴대폰의 카메라 ──
 
     private val manager = context.getSystemService(CameraManager::class.java)
@@ -178,6 +200,58 @@ class Phone {
             .sortedByDescending { it.width.toLong() * it.height }
         return fit.firstOrNull { it.width.toLong() * it.height <= sensor * 1.1 } ?: fit.lastOrNull()
     }
+
+    /** 화면의 비율 단추에 적힌 대로일 때 나와야 하는 크기 */
+    fun expected(id: String): Size {
+        val (short, long) = ratio().split(':').map { it.toInt() }
+        return biggest(id, long, short)!!
+    }
+
+    fun ratio(): String = find(By.descStartsWith("사진 비율")).contentDescription.removePrefix("사진 비율 ")
+
+    /**
+     * 앱을 거치지 않고 안드로이드의 카메라에 바로 부탁해 받은 JPEG. 앱이 저장한 사진과 견줄 기준이 된다.
+     * (가상 카메라는 압축 값을 100 으로 부탁해도 제 마음대로 주므로 '100 이면 1' 이라고 못박을 수 없다)
+     */
+    fun direct(id: String, size: Size, quality: Int): ByteArray {
+        sh("am force-stop $APP")
+        val thread = HandlerThread("direct").apply { start() }
+        val handler = Handler(thread.looper)
+        val reader = ImageReader.newInstance(size.width, size.height, ImageFormat.JPEG, 2)
+        val opened = CompletableFuture<CameraDevice>()
+        val ready = CompletableFuture<CameraCaptureSession>()
+        val taken = CompletableFuture<ByteArray>()
+        try {
+            manager.openCamera(id, object : CameraDevice.StateCallback() {
+                override fun onOpened(camera: CameraDevice) { opened.complete(camera) }
+                override fun onDisconnected(camera: CameraDevice) { opened.completeExceptionally(IllegalStateException("카메라가 끊김")) }
+                override fun onError(camera: CameraDevice, error: Int) { opened.completeExceptionally(IllegalStateException("카메라 오류 $error")) }
+            }, handler)
+            val camera = opened.get(20, TimeUnit.SECONDS)
+            @Suppress("DEPRECATION")
+            camera.createCaptureSession(listOf(reader.surface), object : CameraCaptureSession.StateCallback() {
+                override fun onConfigured(session: CameraCaptureSession) { ready.complete(session) }
+                override fun onConfigureFailed(session: CameraCaptureSession) { ready.completeExceptionally(IllegalStateException("연결 실패")) }
+            }, handler)
+            reader.setOnImageAvailableListener({ from ->
+                from.acquireNextImage().use { image -> taken.complete(image.planes[0].buffer.run { ByteArray(remaining()).also(::get) }) }
+            }, handler)
+            val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
+                addTarget(reader.surface)
+                set(CaptureRequest.JPEG_QUALITY, quality.toByte())
+            }
+            ready.get(20, TimeUnit.SECONDS).capture(request.build(), null, handler)
+            return taken.get(20, TimeUnit.SECONDS)
+        } finally {
+            opened.getNow(null)?.close()
+            reader.close()
+            thread.quitSafely()
+        }
+    }
+
+    /** 지금 카메라를 쥐고 있는 앱들 */
+    fun cameraUsers(): List<String> = sh("dumpsys media.camera").lineSequence()
+        .filter { it.contains("Client package", ignoreCase = true) }.map { it.trim().take(200) }.toList()
 
     fun sensorDegrees(id: String) = manager.getCameraCharacteristics(id).get(CameraCharacteristics.SENSOR_ORIENTATION)!!
 

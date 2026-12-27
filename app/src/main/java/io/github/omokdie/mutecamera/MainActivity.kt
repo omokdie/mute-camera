@@ -358,7 +358,7 @@ class MainActivity : ComponentActivity(), CameraEngine.Events {
         }
         showFlash()
         showTimer()
-        ratio.show(prefs.ratio.label, getString(R.string.ratio_is, prefs.ratio.label))
+        (prefs.ratio ?: Ratio.R4_3).label.let { ratio.show(it, getString(R.string.ratio_is, it)) }
         size.show("12M", "")
         size.alpha = 0f                                            // 카메라가 알려 줄 때까지
     }

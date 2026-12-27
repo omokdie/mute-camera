@@ -46,6 +46,17 @@ class PhotoSizesTest {
         assertEquals(listOf(Ratio.R4_3), PhotoSizes.ratios(sizes("1280x960"), 1_228_800))
     }
 
+    @Test fun `비율을 고르기 전에는 화소가 가장 많은 비율`() {
+        fun first(all: List<PhotoSize>, sensor: Long) = PhotoSizes.widest(PhotoSizes.ratios(all, sensor), all, sensor)
+        assertEquals(Ratio.R4_3, first(galaxy, 12_000_000))
+        // 센서가 16:9 인 카메라 (3:4 로 찍으면 양옆을 버린다)
+        assertEquals(Ratio.R16_9, first(sizes("5312x2988", "3984x2988", "1920x1080"), 5312L * 2988))
+        assertEquals(Ratio.R16_9, first(sizes("1280x720", "640x480"), 1280L * 720))
+        // 엇비슷하면 3:4
+        assertEquals(Ratio.R4_3, first(sizes("4000x3000", "4624x2600"), 12_100_000))
+        assertEquals(Ratio.R4_3, PhotoSizes.widest(emptyList(), emptyList(), 0))
+    }
+
     @Test fun `표기`() {
         assertEquals("12M", PhotoSize(4032, 3024).label)
         assertEquals("9M", PhotoSize(4000, 2252).label)

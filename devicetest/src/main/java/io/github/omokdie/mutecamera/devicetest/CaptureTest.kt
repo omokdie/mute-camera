@@ -2,7 +2,6 @@ package io.github.omokdie.mutecamera.devicetest
 
 import android.hardware.camera2.CameraMetadata
 import android.media.AudioManager
-import android.os.Build
 import android.view.KeyEvent
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -59,12 +58,14 @@ class CaptureTest {
         phone.sh("pm clear $APP")
         phone.sh("am start -W -n $APP/.MainActivity")
         phone.tap(By.text("시작하기"))
-        phone.find(By.res(Pattern.compile(".*:id/permission_deny_button")), 10).click()
-        phone.maybe(By.res(Pattern.compile(".*:id/permission_deny_button")), 2)?.click()
+        // 묻는 창이 다 올라오기 전에 누르면 먹지 않아, 사라질 때까지 (옛 안드로이드는 두 번 묻는다)
+        val deny = By.res(Pattern.compile(".*:id/permission_deny_button"))
+        phone.find(deny, 10)
+        repeat(4) { phone.maybe(deny, 1)?.let { Thread.sleep(600); runCatching { it.click() }; Thread.sleep(600) } }
         phone.find(By.text("카메라 권한이 필요해요"))
         phone.shot("04_권한거절")
         phone.sh("pm grant $APP android.permission.CAMERA")
-        if (Build.VERSION.SDK_INT <= 28) phone.sh("pm grant $APP android.permission.WRITE_EXTERNAL_STORAGE")
+        phone.allowStorage()
         // 설정에서 켜고 돌아온 것처럼
         device.pressHome()
         phone.open(clean = false)
@@ -74,13 +75,18 @@ class CaptureTest {
     @Test fun c_fullSizeEveryRatio() {
         val back = phone.camera(CameraMetadata.LENS_FACING_BACK)!!
         phone.log("뒤 카메라 $back 크기: ${phone.sizes(back)}")
+        val asked = phone.quantizer(phone.direct(back, phone.biggest(back, 4, 3)!!, 100))
+        phone.log("앱을 거치지 않고 압축 100 으로 부탁한 사진의 양자화: $asked")
         phone.open()
         val seen = mutableSetOf<String>()
         for (turn in 0 until 3) {
-            val chip = phone.find(By.descStartsWith("사진 비율")).contentDescription.removePrefix("사진 비율 ")
+            val chip = phone.ratio()
             if (!seen.add(chip)) break
-            val (short, long) = chip.split(':').map { it.toInt() }
-            val want = phone.biggest(back, long, short)!!
+            val want = phone.expected(back)
+            if (turn == 0) {
+                val most = listOf(4 to 3, 16 to 9).mapNotNull { (l, s) -> phone.biggest(back, l, s) }.maxOf { it.width * it.height }
+                assertTrue("처음 비율 $chip 이 화소를 버림", want.width * want.height * 1.15 >= most)
+            }
             val before = System.currentTimeMillis()
             val photo = phone.takePhoto()
             phone.log("비율 $chip: $photo · 기대 $want · 양자화 ${photo.quantizer()} · ${System.currentTimeMillis() - before}ms")
@@ -89,7 +95,7 @@ class CaptureTest {
             assertEquals("화소가 줄었다", want, photo.size)
             assertEquals("DCIM/Camera/", photo.folder)
             assertTrue(photo.name, photo.name.matches(Regex("""\d{8}_\d{6}( \(\d+\))?\.jpg""")))
-            assertTrue("압축이 100 이 아님: ${photo.quantizer()}", photo.quantizer() < 1.6)
+            assertEquals("압축 100 으로 받은 그대로가 아님", asked, photo.quantizer(), 0.01)
             assertTrue("찍은 때가 이상함", abs(photo.takenAt - System.currentTimeMillis()) < 60_000)
             assertNotNull("EXIF 에 찍은 때가 없음", photo.exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL))
             // 끝까지 온전히 풀리고, 텅 빈 그림이 아니다
@@ -119,7 +125,7 @@ class CaptureTest {
         assertTrue(photos.size >= 3)
         assertEquals(all.size, all.map { it.name }.toSet().size)
         assertTrue(all.all { it.name.matches(Regex("""\d{8}_\d{6}_\d{3}\.jpg""")) })
-        val want = phone.biggest(phone.camera(CameraMetadata.LENS_FACING_BACK)!!, 4, 3)
+        val want = phone.expected(phone.camera(CameraMetadata.LENS_FACING_BACK)!!)
         for (p in all) { assertEquals(want, p.size); p.decode().recycle() }
         // 손을 뗐으니 더 늘지 않는다
         Thread.sleep(2500)
@@ -135,7 +141,7 @@ class CaptureTest {
         Thread.sleep(2500)
         val plain = phone.takePhoto()
         phone.shot("06_셀카")
-        val want = phone.biggest(front!!, 4, 3)!!
+        val want = phone.expected(front!!)
         phone.log("셀카: $plain · 기대 $want")
         assertEquals(want, plain.size)
         plain.decode().recycle()
@@ -203,16 +209,28 @@ class CaptureTest {
         Thread.sleep(1500)
         phone.takePhoto()
 
-        // 찍자마자 나가도 저장은 끝까지
-        val before = phone.newest()
-        phone.find(SHUTTER).click()
-        Thread.sleep(600)
-        device.pressHome()
-        val left = runCatching { phone.waitPhotos(before, 1, 10).single() }.getOrNull()
-        phone.log("찍자마자 나감: ${left ?: "저장 안 됨"}")
-        left?.decode()?.recycle()
-        phone.open(clean = false)
-        phone.takePhoto()
+        // 찍자마자 홈으로 · 뒤로 나가도 그 사진은 남는다
+        val want = phone.expected(phone.camera(CameraMetadata.LENS_FACING_BACK)!!)
+        for ((how, leave) in listOf<Pair<String, () -> Unit>>(
+            "바로 홈" to { device.pressHome() },
+            "잠깐 뒤 홈" to { Thread.sleep(600); device.pressHome() },
+            "바로 뒤로" to { device.pressBack() },
+        )) {
+            val before = phone.newest()
+            phone.find(SHUTTER).click()
+            leave()
+            val left = phone.waitPhotos(before, 1, 20).single()
+            phone.log("찍고 $how: $left")
+            assertEquals(want, left.size)
+            left.decode().recycle()
+            // 사진을 받은 뒤에는 카메라를 놓아 준다
+            val since = System.currentTimeMillis()
+            while (phone.cameraUsers().any { APP in it } && System.currentTimeMillis() - since < 8000) Thread.sleep(200)
+            phone.log("    카메라를 놓기까지 ${System.currentTimeMillis() - since}ms")
+            assertTrue("떠난 뒤에도 카메라를 쥐고 있음: ${phone.cameraUsers()}", phone.cameraUsers().none { APP in it })
+            phone.open(clean = false)
+            phone.takePhoto()
+        }
         repeat(4) {                                        // 앞뒤를 빠르게 바꿔도 멈추지 않는다
             phone.maybe(By.desc("앞뒤 카메라 바꾸기"))?.click()
             Thread.sleep(350)
@@ -222,11 +240,13 @@ class CaptureTest {
     }
 
     @Test fun i_everySetting() {
+        val back = phone.camera(CameraMetadata.LENS_FACING_BACK)!!
+        val (best, less) = listOf(100, 95).map { phone.quantizer(phone.direct(back, phone.biggest(back, 4, 3)!!, it)) }
         phone.open()
         phone.setting("최고 화질로 저장", false)
         val small = phone.takePhoto()
-        phone.log("용량 절약: $small · 양자화 ${small.quantizer()}")
-        assertTrue(small.quantizer() in 1.6..12.0)
+        phone.log("용량 절약: $small · 양자화 ${small.quantizer()} · 앱을 거치지 않은 95 는 $less")
+        assertEquals(less, small.quantizer(), 0.01)
         phone.setting("최고 화질로 저장", true)
 
         phone.setting("‘뮤트 카메라’ 앨범에 따로 저장", true)
@@ -235,8 +255,8 @@ class CaptureTest {
         phone.setting("다른 방식으로 찍기", true)
         val other = phone.takePhoto()
         phone.log("다른 방식: $other · 양자화 ${other.quantizer()}")
-        assertEquals("다른 방식에서 화소가 줄었다", phone.biggest(phone.camera(CameraMetadata.LENS_FACING_BACK)!!, 4, 3), other.size)
-        assertTrue(other.quantizer() < 1.6)
+        assertEquals("다른 방식에서 화소가 줄었다", phone.expected(back), other.size)
+        assertEquals(best, other.quantizer(), 0.01)
 
         phone.setting("격자선", true)
         phone.shot("09_격자")
@@ -267,7 +287,7 @@ class CaptureTest {
         Thread.sleep(900)
         phone.shot("15_배율")
         val zoomed = phone.takePhoto()
-        assertEquals("당겨 찍어도 화소는 같아야 함", phone.biggest(phone.camera(CameraMetadata.LENS_FACING_BACK)!!, 4, 3), zoomed.size)
+        assertEquals("당겨 찍어도 화소는 같아야 함", phone.expected(phone.camera(CameraMetadata.LENS_FACING_BACK)!!), zoomed.size)
         for (mode in listOf("HDR", "야간")) {
             val button = phone.maybe(By.text(mode), 1) ?: continue
             button.click()
