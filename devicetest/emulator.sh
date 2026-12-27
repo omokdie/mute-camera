@@ -22,13 +22,14 @@ echo "설치: $IMAGE"
 "$SM" --install "$IMAGE" emulator platform-tools 2>&1 | grep -vE '^\[|^Warning' | tail -3 || true
 
 DEV=$("$AVD" list device -c 2>/dev/null | grep -xE 'pixel_(9|8|7|6)' | sort -V | tail -1)
+GPU=software FEATURE='-feature GLDirectMem,HasSharedSlotsHostMemoryAllocator'
 [ "$API" -lt 30 ] && DEV=pixel_3
+[ "$API" -lt 28 ] && GPU=swiftshader_indirect FEATURE=      # 안드로이드 8 은 새 그리기 방식으로는 켜지지 않는다
 emulator -version 2>/dev/null | head -1
 echo no | "$AVD" create avd -n mute -k "$IMAGE" -d "$DEV" --force > /dev/null
-printf 'hw.keyboard=no\nhw.ramSize=4096\nhw.gpu.enabled=yes\nhw.gpu.mode=software\nhw.camera.back=emulated\nhw.camera.front=emulated\nhw.sensors.orientation=yes\nhw.accelerometer=yes\ndisk.dataPartition.size=6G\nshowDeviceFrame=no\n' >> "$ANDROID_AVD_HOME/mute.avd/config.ini"
-nohup emulator -avd mute -no-window -gpu software -no-snapshot -noaudio -no-boot-anim \
-  -feature GLDirectMem,HasSharedSlotsHostMemoryAllocator \
-  -camera-back emulated -camera-front emulated -memory 4096 -cores 4 > emulator.log 2>&1 &
+printf 'hw.keyboard=no\nhw.ramSize=4096\nhw.gpu.enabled=yes\nhw.gpu.mode=%s\nhw.camera.back=emulated\nhw.camera.front=emulated\nhw.sensors.orientation=yes\nhw.accelerometer=yes\ndisk.dataPartition.size=6G\nshowDeviceFrame=no\n' $GPU >> "$ANDROID_AVD_HOME/mute.avd/config.ini"
+nohup emulator -avd mute -no-window -gpu $GPU -no-snapshot -noaudio -no-boot-anim \
+  $FEATURE -camera-back emulated -camera-front emulated -memory 4096 -cores 4 > emulator.log 2>&1 &
 
 prop() { timeout 20 adb shell getprop "$1" 2>/dev/null | tr -d '\r'; }
 booted() {      # 다 켜지고 공용 저장소까지 붙을 때까지

@@ -21,6 +21,8 @@ class FinderOverlay(context: Context) : View(context) {
     var onFocus: (x: Float, y: Float, hold: Boolean) -> Unit = { _, _, _ -> }
     /** 밝기 막대 -1..1 */
     var onExposure: (Float) -> Unit = {}
+    /** 고리가 사라짐 = 초점 · 밝기를 다시 카메라에 맡길 때 */
+    var onRelease: () -> Unit = {}
     var onZoom: (Float) -> Unit = {}
     var onZoomEnd: () -> Unit = {}
     var canExpose = false
@@ -48,7 +50,10 @@ class FinderOverlay(context: Context) : View(context) {
     private var alphaNow = 0f
     private var animator: ValueAnimator? = null
     private var blink = 0f
-    private val fade = Runnable { animateFocus(alphaNow, 0f, 300) { fx = -1f } }
+    private val fade = Runnable {
+        onRelease()
+        animateFocus(alphaNow, 0f, 300) { fx = -1f }
+    }
 
     private val scale = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(d: ScaleGestureDetector): Boolean { onZoom(d.scaleFactor); return true }
@@ -102,7 +107,7 @@ class FinderOverlay(context: Context) : View(context) {
         invalidate()
     }
 
-    /** 고정하지 않은 초점은 몇 초 뒤 저절로 풀린다 (카메라 쪽 시간과 같게) */
+    /** 고정하지 않은 초점은 만지지 않고 몇 초가 지나면 저절로 풀린다 */
     private fun stay() {
         removeCallbacks(fade)
         if (!held) postDelayed(fade, 4000)
@@ -112,7 +117,11 @@ class FinderOverlay(context: Context) : View(context) {
         removeCallbacks(fade)
         held = false
         if (fx < 0) return
-        if (animated) fade.run() else { animator?.cancel(); fx = -1f; invalidate() }
+        if (animated) return fade.run()
+        animator?.cancel()
+        fx = -1f
+        onRelease()
+        invalidate()
     }
 
     fun blink() {

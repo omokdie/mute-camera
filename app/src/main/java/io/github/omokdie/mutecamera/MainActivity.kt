@@ -227,7 +227,7 @@ class MainActivity : ComponentActivity(), CameraEngine.Events {
         cover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; isVisible = false }
         glass = FinderOverlay(this).apply {
             onFocus = { x, y, hold ->
-                engine.focus(x, y, hold) { focused(it) }
+                engine.focus(x, y) { focused(it) }
                 if (hold) say(R.string.focus_locked)
                 canExpose = engine.exposureRange.let { it.first < it.last }
             }
@@ -235,6 +235,7 @@ class MainActivity : ComponentActivity(), CameraEngine.Events {
                 val r = engine.exposureRange
                 engine.expose((if (v >= 0) v * r.last else -v * r.first).roundToInt())
             }
+            onRelease = { engine.unfocus() }
             onZoom = { engine.zoomBy(it) }
             onZoomEnd = { engine.zoomDone() }
         }

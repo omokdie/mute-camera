@@ -66,9 +66,16 @@ class Phone {
         runCatching { listOfNotNull(o.text, o.contentDescription).filter { it.isNotBlank() }.joinToString("/") }.getOrNull()?.takeIf { it.isNotEmpty() }
     }.distinct().joinToString(" | ").take(1500)
 
+    /** 화면 그림. 기록에 글자로 적어 둘 것이라 작은 JPEG 으로 남긴다. */
     fun shot(name: String) {
+        val screen = instrumentation.uiAutomation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false) ?: return
+        keep(name, screen)
+    }
+
+    fun keep(name: String, picture: Bitmap, width: Int = 480) {
         val dir = File(context.getExternalFilesDir(null), "shots").apply { mkdirs() }
-        device.takeScreenshot(File(dir, "$name.png"), 0.5f, 90)
+        val small = Bitmap.createScaledBitmap(picture, width, picture.height * width / picture.width, true)
+        File(dir, "$name.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 72, it) }
     }
 
     /** 설정 화면의 켬/끔 줄 */

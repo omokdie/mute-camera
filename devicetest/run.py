@@ -105,13 +105,11 @@ group('진단', sh(f'run-as {APP} cat shared_prefs/{APP}_preferences.xml 2>/dev/
 os.makedirs('out', exist_ok=True)
 print(adb('pull', f'/sdcard/Android/data/{TEST}/files/shots', 'out').splitlines()[-1:])
 print('::group::그림')
-for f in sorted(glob.glob('out/shots/*')):
-    small = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f, '-vf', 'scale=480:-2', '-q:v', '5', '-f', 'mjpeg', '-'], capture_output=True, stdin=subprocess.DEVNULL).stdout
-    if small:
-        print('@@SHOT', os.path.splitext(os.path.basename(f))[0])
-        t = base64.b64encode(small).decode()
-        print('\n'.join(t[i:i + 3000] for i in range(0, len(t), 3000)))
-        print('@@END')
+for f in sorted(glob.glob('out/shots/*.jpg')):
+    t = base64.b64encode(open(f, 'rb').read()).decode()
+    print('@@SHOT', os.path.splitext(os.path.basename(f))[0])
+    print('\n'.join(t[i:i + 3000] for i in range(0, len(t), 3000)))
+    print('@@END')
 print('::endgroup::')
 print('\n결과:', '모두 통과' if not bad else f'실패 {bad}')
 sys.exit(bool(bad))

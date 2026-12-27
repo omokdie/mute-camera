@@ -36,7 +36,6 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.ln
 import kotlin.math.pow
@@ -459,14 +458,12 @@ class CameraEngine(
 
     // ── 초점 · 밝기 ──
 
-    /** 화면의 (x, y) 에 초점 · 밝기 · 색을 맞춘다. [hold] 면 풀 때까지 고정 */
-    fun focus(x: Float, y: Float, hold: Boolean, done: (Boolean) -> Unit) {
+    /** 화면의 (x, y) 에 초점 · 밝기 · 색을 맞춘다. [unfocus] 할 때까지 그대로 (언제 풀지는 화면의 고리가 정한다) */
+    fun focus(x: Float, y: Float, done: (Boolean) -> Unit) {
         val camera = camera ?: return done(false)
         expose(0)
         val point = view.meteringPointFactory.createPoint(x, y)
-        val action = FocusMeteringAction.Builder(point).apply {
-            if (hold) disableAutoCancel() else setAutoCancelDuration(FOCUS_SECONDS, TimeUnit.SECONDS)
-        }.build()
+        val action = FocusMeteringAction.Builder(point).disableAutoCancel().build()
         val future = runCatching { camera.cameraControl.startFocusAndMetering(action) }.getOrNull() ?: return done(false)
         future.addListener({ done(runCatching { future.get().isFocusSuccessful }.getOrDefault(false)) }, main)
     }
@@ -586,7 +583,6 @@ class CameraEngine(
 
     companion object {
         private const val TAG = "MuteCamera"
-        private const val FOCUS_SECONDS = 4L
         const val THUMBNAIL = 192
 
         // 앱을 벗어나도 저장은 끝까지 하도록 화면(액티비티)과 상관없이 산다
