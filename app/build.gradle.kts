@@ -33,6 +33,7 @@ android {
             storePassword = signing.getProperty("storePassword")
             keyAlias = signing.getProperty("keyAlias")
             keyPassword = signing.getProperty("keyPassword")
+            enableV3Signing = true          // 언젠가 열쇠를 바꿔야 할 때 이어 갈 수 있게
         }
     }
 
@@ -42,6 +43,7 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // -PciSign: 가상 기기 시험용. 아무 데서나 만들어지는 시험 열쇠로 서명해 깔아 볼 수 있게
+            vcsInfo.include = false             // 커밋마다 APK 가 달라지지 않게 (GitHub 에서 다시 만들어 같은지 견줘 본다)
             signingConfig = signingConfigs.findByName(if (providers.gradleProperty("ciSign").isPresent) "debug" else "release")
         }
     }
@@ -59,6 +61,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")      // 화면 그림에 둥근 자르기 · 그림자까지
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
             it.maxHeapSize = "2g"
         }
     }
