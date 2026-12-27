@@ -4,9 +4,9 @@ import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
-import android.graphics.ImageFormat
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.Size
@@ -171,6 +171,8 @@ class Phone {
             .sortedByDescending { it.width.toLong() * it.height }
         return fit.firstOrNull { it.width.toLong() * it.height <= sensor * 1.1 } ?: fit.lastOrNull()
     }
+
+    fun sensorDegrees(id: String) = manager.getCameraCharacteristics(id).get(CameraCharacteristics.SENSOR_ORIENTATION)!!
 
     fun sizes(id: String) = manager.getCameraCharacteristics(id).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!
         .getOutputSizes(ImageFormat.JPEG).joinToString()

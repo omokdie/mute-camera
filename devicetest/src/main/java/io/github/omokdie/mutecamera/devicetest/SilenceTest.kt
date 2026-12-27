@@ -5,6 +5,7 @@ package io.github.omokdie.mutecamera.devicetest
 import android.graphics.SurfaceTexture
 import android.hardware.Camera
 import android.media.MediaActionSound
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import io.github.omokdie.mutecamera.devicetest.Phone.Companion.SHUTTER
@@ -68,7 +69,14 @@ class SilenceTest {
         assertTrue("셔터 소리를 틀었는데 못 잡음", during("일부러 튼 셔터 소리") {
             MediaActionSound().run { load(MediaActionSound.SHUTTER_CLICK); Thread.sleep(500); play(MediaActionSound.SHUTTER_CLICK); Thread.sleep(800); release() }
         } > 0)
-        phone.log("셔터 소리를 꼭 내야 하는 휴대폰인가: getprop ro.camera.sound.forced = '${phone.sh("getprop ro.camera.sound.forced").trim()}'")
+        during("다른 앱(설정)의 단추 누르기 — 터치 소리") {
+            phone.sh("am start -W -a android.settings.SETTINGS")
+            Thread.sleep(1000)
+            phone.device.click(phone.device.displayWidth / 2, phone.device.displayHeight / 2)
+            Thread.sleep(1000)
+            phone.device.pressHome()
+        }
+        if (Build.VERSION.SDK_INT >= 33) phone.log("셔터 소리를 꼭 내야 하는 휴대폰인가: ${MediaActionSound.mustPlayShutterSound()}")
         val old = during("옛 방식(Camera1)으로 찍기") { oldCamera() }
         assertTrue("옛 방식 촬영에서 나는 강제 셔터 소리를 못 잡음", old > 0)
     }

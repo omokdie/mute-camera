@@ -1,0 +1,27 @@
+# 단위 시험 · 문법 검사 · 릴리스 빌드(서명 안 함)가 되는지 — 코드를 올릴 때마다
+name: 빌드
+
+on:
+  push:
+    branches: [main, 'test/**', 'build/**']
+    paths-ignore: ['ci/**', 'update/**', 'docs/**', '**.md']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      LC_ALL: C.UTF-8          # 시험 이름이 한글이라
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: ./gradlew -q :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+      - run: ls -la app/build/outputs/apk/release

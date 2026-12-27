@@ -2,6 +2,7 @@ package io.github.omokdie.mutecamera.devicetest
 
 import android.hardware.camera2.CameraMetadata
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
@@ -10,22 +11,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 밖에서 폰을 눕혀 놓고(가속도 센서 값을 바꿔 놓고) 부른다: run.sh */
+/** 밖에서 폰을 돌려 놓고(가속도 센서 값을 바꿔 놓고) 부른다: run.py. turned = 시계 방향으로 돌린 각도 */
 @RunWith(AndroidJUnit4::class)
-class LandscapeTest {
+class TurnedTest {
     private val phone = Phone()
 
-    @Test fun landscapePhotoIsUpright() {
+    @Test fun photoIsUpright() {
+        val turned = InstrumentationRegistry.getArguments().getString("turned")!!.toInt()
         phone.device.wakeUp()
         phone.fresh()
         phone.open()
-        val photo = phone.takePhoto()
-        phone.shot("20_눕힘")
-        phone.log("눕혀 찍은 사진: $photo (EXIF ${photo.exif.rotationDegrees}°)")
-        assertEquals(phone.biggest(phone.camera(CameraMetadata.LENS_FACING_BACK)!!, 4, 3), photo.size)
-        val turned = photo.exif.rotationDegrees % 180 != 0
-        val (w, h) = if (turned) photo.size.height to photo.size.width else photo.size.width to photo.size.height
-        assertTrue("눕혀 찍었는데 서 있음", w > h)
+        for (facing in listOf(CameraMetadata.LENS_FACING_BACK, CameraMetadata.LENS_FACING_FRONT)) {
+            val id = phone.camera(facing) ?: continue
+            val front = facing == CameraMetadata.LENS_FACING_FRONT
+            if (front) { phone.tap(By.desc("앞뒤 카메라 바꾸기")); Thread.sleep(2500) }
+            val photo = phone.takePhoto()
+            Thread.sleep(600)
+            phone.shot("20_돌림${turned}_${if (front) "앞" else "뒤"}")
+            // 센서가 붙은 각도 + 폰을 돌린 각도 = 바로 보려면 돌려야 하는 각도
+            val sensor = phone.sensorDegrees(id)
+            val want = (if (front) sensor - turned + 360 else sensor + turned) % 360
+            phone.log("${turned}° 돌려 찍음 ${if (front) "앞" else "뒤"}: $photo · 센서 $sensor° · EXIF ${photo.exif.rotationDegrees}° · 기대 $want°")
+            assertEquals(phone.biggest(id, 4, 3), photo.size)
+            assertEquals("사진이 바로 서지 않음", want, photo.exif.rotationDegrees)
+        }
     }
 }
 
