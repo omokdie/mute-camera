@@ -24,7 +24,7 @@ echo "설치: $IMAGE"
 DEV=$("$AVD" list device -c 2>/dev/null | grep -xE 'pixel_(9|8|7|6)' | sort -V | tail -1)
 GPU=software FEATURE='-feature GLDirectMem,HasSharedSlotsHostMemoryAllocator'
 [ "$API" -lt 30 ] && DEV=pixel_3
-[ "$API" -lt 28 ] && GPU=swiftshader_indirect FEATURE=      # 안드로이드 8 은 새 그리기 방식으로는 켜지지 않는다
+[ "$API" -lt 30 ] && GPU=swiftshader_indirect FEATURE=      # 새 그리기 방식으로는 안드로이드 8 이 켜지지 않고, 9 는 카메라 미리보기가 까맣다
 VERSION=$(emulator -version 2>&1) || { echo "에뮬레이터가 실행되지 않아요: $VERSION"; exit 1; }
 echo "${VERSION%%$'\n'*}"
 echo no | "$AVD" create avd -n mute -k "$IMAGE" -d "$DEV" --force > /dev/null
