@@ -4,6 +4,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
@@ -105,6 +106,23 @@ class Phone {
     fun shot(name: String) {
         val screen = instrumentation.uiAutomation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false) ?: return
         keep(name, screen)
+    }
+
+    /** 미리보기 자리(화면 위쪽 가운데)에 정말 무언가 비치는가. 까맣기만 하면 [seconds] 초까지 기다려 본다. */
+    fun seesPreview(seconds: Int = 8): Boolean {
+        val until = System.currentTimeMillis() + seconds * 1000L
+        do {
+            val screen = instrumentation.uiAutomation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false)
+            if (screen != null) {
+                val lit = (1..19).sumOf { x -> (4..11).count { y ->
+                    val c = screen.getPixel(screen.width * x / 20, screen.height * y / 20)
+                    maxOf(Color.red(c), Color.green(c), Color.blue(c)) > 40
+                } }
+                if (lit > 19 * 8 / 5) return true
+            }
+            Thread.sleep(500)
+        } while (System.currentTimeMillis() < until)
+        return false
     }
 
     fun keep(name: String, picture: Bitmap, width: Int = 480) {

@@ -43,7 +43,9 @@ class CaptureTest {
         answer("permission_allow_(foreground_only_)?button")
         phone.find(By.descStartsWith("사진 크기"), 20)
         Thread.sleep(1500)
+        val seen = phone.seesPreview()
         phone.shot("02_촬영화면")
+        assertTrue("미리보기가 까맣기만 함", seen)
         val photo = phone.takePhoto()
         phone.log("처음 찍은 사진: $photo")
         Thread.sleep(700)
@@ -288,8 +290,17 @@ class CaptureTest {
         phone.shot("14_밝기")
         val stops = device.findObjects(By.desc(Pattern.compile("""[\d.]+배""")))
         phone.log("배율 단추: ${stops.map { it.contentDescription }}")
-        stops.lastOrNull()?.click()
-        Thread.sleep(900)
+        stops.lastOrNull()?.let { far ->
+            val name = far.contentDescription
+            val since = System.currentTimeMillis()
+            far.click()
+            // 고른 단추에는 'x' 가 붙는다 (2 → 2x)
+            fun there() = device.findObject(By.desc(name))?.text == name.removeSuffix("배") + "x"
+            while (!there() && System.currentTimeMillis() - since < 15_000) Thread.sleep(100)
+            phone.log("$name 로 바뀌기까지 ${System.currentTimeMillis() - since}ms")
+            assertTrue("배율이 바뀌지 않음: ${phone.screen()}", there())
+        }
+        Thread.sleep(600)
         phone.shot("15_배율")
         val zoomed = phone.takePhoto()
         assertEquals("당겨 찍어도 화소는 같아야 함", phone.expected(phone.camera(CameraMetadata.LENS_FACING_BACK)!!), zoomed.size)

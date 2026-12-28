@@ -71,7 +71,7 @@ def test(name, extra=''):
                 failed += 1
                 stack = re.search(r'INSTRUMENTATION_STATUS: stack=(.*?)(?=\nINSTRUMENTATION_)', block, re.S)
                 print('\n'.join('      ' + l for l in (stack[1] if stack else block).splitlines()[:16]))
-                group(f'{name}#{method[1]} 기록', '\n'.join(l[:260] for l in log if re.search(
+                group(f'{name}#{method[1]} 기록', '\n'.join(l[:900 if 'Davey' in l else 260] for l in log if re.search(
                     r'MuteCamera|CameraX|CXCP(?!.*(lock3AForCapture state|createCaptureRequest|Building Capture|submitt))|cameraserver|CameraService|Camera3|AndroidRuntime|FATAL|ANR|Choreographer|HWUI|OpenGLRenderer|lowmemory|ActivityTaskManager: START|MediaProvider: (?!Restrict)', l))[-14000:])
                 group(f'{name}#{method[1]} 응답 없음', frozen())
         since, last, block = time.time(), block, ''

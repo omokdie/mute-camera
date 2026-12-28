@@ -8,12 +8,15 @@ on:
     branches: ['test/**', 'build/**']
     paths-ignore: ['ci/**', 'update/**', 'docs/**', '**.md']
   workflow_dispatch:
+    inputs:
+      api: { description: '안드로이드 API 번호, 쉼표로 (비우면 여섯 가지 모두)', default: '' }
+      only: { description: '시험 이름, 띄어쓰기로 (예: SilenceTest CaptureTest#f_timer, 비우면 모두)', default: '' }
 
 permissions:
   contents: read
 
 concurrency:
-  group: device-${{ github.ref }}
+  group: device-${{ github.ref }}-${{ inputs.api }}-${{ inputs.only }}
   cancel-in-progress: true
 
 env:
@@ -47,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ${{ fromJSON(startsWith(github.ref_name, 'test/') && '["37","36","34","31","28","26"]' || '["37","34","28"]') }}
+        api: ${{ fromJSON(inputs.api && format('[{0}]', inputs.api) || startsWith(github.ref_name, 'build/') && '[37,34,28]' || '[37,36,34,31,28,26]') }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -66,9 +69,10 @@ jobs:
         run: devicetest/emulator.sh ${{ matrix.api }}
       - name: 시험
         timeout-minutes: 40
+        env: { ONLY: '${{ inputs.only }}' }
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          python3 -u devicetest/run.py apk $(cat devicetest/only 2>/dev/null || true)
+          python3 -u devicetest/run.py apk $ONLY
       - name: 에뮬레이터 기록
         if: failure()
         run: tail -60 emulator.log | cut -c1-260
