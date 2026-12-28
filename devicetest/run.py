@@ -49,6 +49,7 @@ def test(name, extra=''):
     sh('logcat -c')
     run = subprocess.Popen(['adb', 'shell', f'am instrument -w -r {extra} -e timeout_msec 240000 -e class {target} {RUNNER}'],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    stacks = Stacks() if os.environ.get('STACKS') else None
     limit = threading.Timer(1500, run.kill)
     limit.start()
     ran, failed, block, last, since, ended = 0, 0, '', '', time.time(), False
@@ -64,6 +65,7 @@ def test(name, extra=''):
             ran += 1
             log = sh('logcat -d').splitlines()
             sh('logcat -c')
+            if stacks: group(f'{method[1]} 늦은 그림', '\n'.join(l[:900] for l in log if 'Davey' in l or 'Skipped' in l)[-9000:])
             print('\n'.join(re.sub(r'^.*?MuteTest\s*: ', '    ', l) for l in log if re.search(r'MuteTest\s*: ', l)))
             mark = {'0': '✓', '-3': '– 건너뜀', '-4': '– 해당 없음'}.get(code[1], '✗')
             print(f'  {mark} {method[1]} ({time.time() - since:.0f}초)', flush=True)
@@ -76,10 +78,41 @@ def test(name, extra=''):
                 group(f'{name}#{method[1]} 응답 없음', frozen())
         since, last, block = time.time(), block, ''
     limit.cancel()
+    if stacks:
+        group(f'{name} 하던 일', stacks.report())
+        group(f'{name} 그리기', sh(f'getprop | grep -iE "hwui|renderengine|vulkan|egl"; dumpsys gfxinfo {APP} | head -60'))
     if failed or not ran or not ended:
         bad.append(name)
         if not ran or not ended:
             print('  ✗ 시험이 끝까지 돌지 못함\n' + (block or last)[-1500:], flush=True)
+
+
+class Stacks(threading.Thread):
+    """앱의 화면 담당(main) · 그리기 담당(RenderThread)이 그때그때 무엇을 하고 있는지 계속 찍어 둔다."""
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.end, self.seen = threading.Event(), []
+        self.start()
+
+    def run(self):
+        while not self.end.is_set():
+            self.seen.append(sh(f'P=$(pidof {APP}); [ -n "$P" ] && date +%H:%M:%S.%N && debuggerd -j $P | sed -n "/^\\"main\\"/,/^$/p;/^\\"RenderThread\\"/,/^$/p;/^\\"hwuiTask/,/^$/p"', timeout=30))
+            self.end.wait(0.1)
+
+    def report(self):
+        self.end.set(); self.join(35)
+        out, idle = [], 0
+        for s in self.seen:
+            when, _, rest = s.partition('\n')
+            threads = {m[1]: m[0].splitlines() for m in re.finditer(r'^"(\w+)[^"]*".*?(?=^\s*$|\Z)', rest, re.S | re.M)}
+            main, draw = threads.get('main', []), threads.get('RenderThread', [])
+            busy = lambda t: t and not re.search(r'nativePollOnce|epoll_pwait|__epoll', '\n'.join(t[:9]))
+            if not busy(main) and not busy(draw):
+                idle += 1
+                continue
+            cut = lambda t, n: '\n'.join('   ' + l.strip()[:170] for l in t if not re.search(r'\| (group|sysTid|state|stack|held|flags)|^"', l.strip()))[:n]
+            out.append(f'── {when}\n main:\n{cut(main, 1900)}\n draw:\n{cut(draw, 2600)}')
+        return f'{len(self.seen)}번 가운데 {idle}번은 쉬는 중\n' + '\n'.join(out)[:90000]
 
 
 def frozen():

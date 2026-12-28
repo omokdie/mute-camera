@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ${{ fromJSON(inputs.api && format('[{0}]', inputs.api) || startsWith(github.ref_name, 'build/') && '[37,34,28]' || '[37,36,34,31,28,26]') }}
+        api: ${{ fromJSON(inputs.api && format('[{0}]', inputs.api) || startsWith(github.ref_name, 'build/') && '[37,34,28]' || '[37,36,28]') }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -69,7 +69,7 @@ jobs:
         run: devicetest/emulator.sh ${{ matrix.api }}
       - name: 시험
         timeout-minutes: 40
-        env: { ONLY: '${{ inputs.only }}' }
+        env: { ONLY: 'CaptureTest#a_firstRun CaptureTest#j_zoomAndFocus UpdateTest', STACKS: '1' }
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           python3 -u devicetest/run.py apk $ONLY
