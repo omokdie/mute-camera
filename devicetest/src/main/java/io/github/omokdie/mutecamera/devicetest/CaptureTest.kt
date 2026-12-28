@@ -269,10 +269,9 @@ class CaptureTest {
         phone.tap(By.desc("설정"))
         phone.find(By.text("화질"))
         phone.shot("10_설정")
-        device.swipe(540, device.displayHeight * 3 / 4, 540, device.displayHeight / 5, 20)
-        Thread.sleep(600)
+        val copy = phone.scrollTo("진단 정보 복사") { phone.maybe(By.text("진단 정보 복사"), 1) }
         phone.shot("11_설정아래")
-        phone.tap(By.text("진단 정보 복사"))
+        copy.click()
         Thread.sleep(800)
         phone.shot("12_진단복사")
         device.pressBack()

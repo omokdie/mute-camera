@@ -32,7 +32,7 @@
 ./gradlew :app:lintDebug
 ```
 
-- 카메라 · 소리 · 저장은 가상 기기에서만 확인된다: `test/<이름>` 브랜치에 올리면 `.github/workflows/device-test.yml` 이 안드로이드 17 ~ 8 에서 돈다(15분쯤). 일부만 돌리려면 `devicetest/only` 파일에 시험 이름을 적는다(예: `SilenceTest`).
+- 카메라 · 소리 · 저장은 가상 기기에서만 확인된다: `test/<이름>` 브랜치에 올리면 `.github/workflows/device-test.yml` 이 안드로이드 17 ~ 8 에서 돈다(15분쯤). 일부만 돌리려면 `devicetest/only` 파일에 시험 이름을 적는다(예: `SilenceTest CaptureTest#f_timer`).
 - 새 브랜치를 main 과 같은 커밋으로 만들면 바뀐 파일이 없어 돌지 않는다. 그때는 `gh api -X POST repos/omokdie/mute-camera/actions/workflows/device-test.yml/dispatches -f ref=<브랜치>`.
 - 기록에서 화면 그림 꺼내기: `gh api repos/omokdie/mute-camera/actions/jobs/<id>/logs > j.log && python3 devicetest/shots.py j.log <폴더>`.
 - 삼성 휴대폰에서만 확인되는 것: 렌즈 · 야간 · 울트라 HDR · 실제 셔터 소리. 사용자에게 '진단 정보 복사'를 부탁한다.

@@ -55,13 +55,16 @@ class UpdateTest {
         phone.shot("31_안내창")
         phone.sh("logcat -c")
         phone.tap(By.text("받기"))
-        Thread.sleep(3000)
         // 넘긴 주소. 크롬이 첫 안내를 띄우면 화면 목록에는 없고 '열어라' 기록에만 있다 (기록에서는 뒷부분이 가려진다)
-        val opened = phone.sh("dumpsys activity activities").lineSequence().filter { "MuteCamera-9.9.9.apk" in it } +
-            phone.sh("logcat -d -v brief").lineSequence().filter { "START u0" in it && "action.VIEW" in it && "dat=https://github.com/" in it }
-        phone.log("브라우저로 넘긴 주소: ${opened.map { it.trim().take(260) }.distinct().toList()}")
+        fun opened() = (phone.sh("dumpsys activity activities").lineSequence().filter { "MuteCamera-9.9.9.apk" in it } +
+            phone.sh("logcat -d -v brief").lineSequence().filter { "START u0" in it && "action.VIEW" in it && "dat=https://github.com/" in it })
+            .map { it.trim().take(260) }.distinct().toList()
+        val until = System.currentTimeMillis() + 15_000
+        while (opened().isEmpty() && System.currentTimeMillis() < until) Thread.sleep(500)
+        phone.log("브라우저로 넘긴 주소: ${opened()}")
+        Thread.sleep(1500)
         phone.shot("32_브라우저")
-        assertTrue("브라우저가 열리지 않음: ${phone.screen()}", opened.any())
+        assertTrue("브라우저가 열리지 않음: ${phone.screen()}", opened().isNotEmpty())
 
         // 닫은 버전은 다시 알리지 않는다
         phone.open()

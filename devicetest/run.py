@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """켜진 가상 기기에 완성된 APK 를 깔고 사람처럼 눌러 보는 시험을 돌린다.
 
-    python3 devicetest/run.py <APK 폴더> [시험 이름 ...]
+    python3 devicetest/run.py <APK 폴더> [시험 이름 ...]      시험 이름: SilenceTest 또는 CaptureTest#f_timer
     APK 폴더: app.apk · app-update.apk(시험용 안내 파일을 보는 것) · devicetest.apk
 
 화면 그림과 찍은 사진은 작은 JPEG 을 글자(base64)로 기록에 적어 둔다 (Artifacts 를 못 받는 곳에서도 볼 수 있게).
@@ -41,11 +41,13 @@ def install(name):
 
 def test(name, extra=''):
     """시험 하나(클래스 또는 클래스#함수)를 돌리고, 끝나는 대로 결과를 한 줄씩 적는다."""
-    if only and not any(o in name for o in only):
+    picked = [o for o in only if o.split('#')[0] == name]
+    if only and not picked:
         return
+    target = ','.join(f'{TEST}.{o}' for o in picked or [name])
     print(f'\n━━ {name} {extra}', flush=True)
     sh('logcat -c')
-    run = subprocess.Popen(['adb', 'shell', f'am instrument -w -r {extra} -e timeout_msec 240000 -e class {TEST}.{name} {RUNNER}'],
+    run = subprocess.Popen(['adb', 'shell', f'am instrument -w -r {extra} -e timeout_msec 240000 -e class {target} {RUNNER}'],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
     limit = threading.Timer(1500, run.kill)
     limit.start()

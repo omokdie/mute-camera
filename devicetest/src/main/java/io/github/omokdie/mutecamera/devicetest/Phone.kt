@@ -113,21 +113,22 @@ class Phone {
         File(dir, "$name.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 72, it) }
     }
 
+    /** 찾는 것이 보일 때까지 화면을 조금씩 올린다. */
+    fun scrollTo(what: String, look: () -> UiObject2?): UiObject2 {
+        repeat(9) {
+            look()?.let { return it }
+            device.swipe(device.displayWidth / 2, device.displayHeight * 6 / 10, device.displayWidth / 2, device.displayHeight * 3 / 10, 30)
+            Thread.sleep(400)
+        }
+        throw AssertionError("화면에 $what 없음: ${screen()}")
+    }
+
     /** 설정 화면의 켬/끔 줄 */
     fun setting(title: String, on: Boolean) {
         tap(By.desc("설정"))
         find(By.text("화질"))
-        // 줄의 글만 화면 끝에 걸치고 스위치는 아직 가려져 있을 수 있어, 둘 다 보일 때까지 조금씩 올린다
-        fun switch() = maybe(By.text(title), 1)?.parent?.parent?.findObject(By.checkable(true))
-        var switch = switch()
-        repeat(8) {
-            if (switch == null) {
-                device.swipe(device.displayWidth / 2, device.displayHeight * 6 / 10, device.displayWidth / 2, device.displayHeight * 3 / 10, 30)
-                Thread.sleep(400)
-                switch = switch()
-            }
-        }
-        val found = checkNotNull(switch) { "설정에 $title 없음: ${screen()}" }
+        // 줄의 글만 화면 끝에 걸치고 스위치는 아직 가려져 있을 수 있다
+        val found = scrollTo(title) { maybe(By.text(title), 1)?.parent?.parent?.findObject(By.checkable(true)) }
         if (found.isChecked != on) { found.parent.click(); Thread.sleep(300) }
         device.pressBack()
         find(SHUTTER)
@@ -273,8 +274,11 @@ class Phone {
     /** 지금 앱이 카메라를 쥐고 있는가 (안드로이드의 카메라 담당에게 묻는다) */
     fun holdsCamera(): Boolean {
         val dump = sh("dumpsys media.camera")
-        val active = checkNotNull(Regex("""Active Camera Clients:\s*\[(.*?)\n\s*]""", RegexOption.DOT_MATCHES_ALL).find(dump)) { "카메라 목록을 읽지 못함: ${dump.take(600)}" }
-        return APP in active.groupValues[1]
+        // "[]" (아무도 없음) 또는 "[\n(Camera ID: 0, … Client Package Name: 앱, …)\n]"
+        val from = dump.indexOf("Active Camera Clients:")
+        val to = dump.indexOf("Allowed user IDs", from)
+        check(from in 0 until to) { "카메라 목록을 읽지 못함: ${dump.take(900)}" }
+        return APP in dump.substring(from, to)
     }
 
     fun sensorDegrees(id: String) = manager.getCameraCharacteristics(id).get(CameraCharacteristics.SENSOR_ORIENTATION)!!
