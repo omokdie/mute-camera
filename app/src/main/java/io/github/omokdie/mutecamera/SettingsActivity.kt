@@ -58,14 +58,16 @@ class SettingsActivity : ComponentActivity() {
             }, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             clipToPadding = false
         }
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, windowInsets ->
+        val frame = FrameLayout(this).apply { addView(scroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { v, windowInsets ->
             val i = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(i.left, i.top, i.right, i.bottom)
+            v.setPadding(i.left, i.top, i.right, 0)              // 올린 글이 위의 시계와 겹치지 않게
+            scroll.setPadding(0, 0, 0, i.bottom)                 // 아래는 단추 줄 뒤로 비쳐 지나간다
             windowInsets
         }
         fill()
-        setContentView(scroll)
-        scroll.silence()
+        setContentView(frame)
+        frame.silence()
     }
 
     private fun fill() {
