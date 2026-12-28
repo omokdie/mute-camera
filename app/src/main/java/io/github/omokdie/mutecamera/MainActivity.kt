@@ -535,7 +535,7 @@ class MainActivity : ComponentActivity(), CameraEngine.Events {
         count.text = "$ticking"
         count.isVisible = true
         count.scaleX = 1.25f; count.scaleY = 1.25f; count.alpha = 0.2f
-        count.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).start()
+        count.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).withLayer().start()
         ticking--
         handler.postDelayed(ticker, 1000)
     }

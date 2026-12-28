@@ -41,8 +41,9 @@ class FinderOverlay(context: Context) : View(context) {
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF; strokeWidth = dp(0.8f).coerceAtLeast(1).toFloat() }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; color = Color.WHITE; strokeWidth = dp(1.5f).toFloat()
-        setShadowLayer(dp(2).toFloat(), 0f, 0f, 0x66000000)
     }
+    /** 밝은 장면에서도 보이게 고리 뒤에 까는 어두운 테. 번지는 그림자(setShadowLayer)는 그릴 때마다 무거워 쓰지 않는다 */
+    private val edge = Paint(ring).apply { color = Color.BLACK; strokeWidth = ring.strokeWidth + dp(2) }
     private val sun = ContextCompat.getDrawable(context, R.drawable.ic_sun)!!.mutate()
     private val lock = ContextCompat.getDrawable(context, R.drawable.ic_lock)!!.mutate()
 
@@ -164,6 +165,8 @@ class FinderOverlay(context: Context) : View(context) {
         val a = (alphaNow * 255).toInt()
         val r = dp(34) * pop
         ring.alpha = a
+        edge.alpha = a / 4
+        drawCircle(fx, fy, r, edge)
         drawCircle(fx, fy, r, ring)
         if (held) {
             val s = dp(9)
@@ -185,9 +188,10 @@ class FinderOverlay(context: Context) : View(context) {
             val y = fy - exposure * half
             val s = dp(10)
             val gap = s + dp(4)
-            ring.alpha = a
-            if (y - gap > fy - half) drawLine(x, fy - half, x, y - gap, ring)
-            if (y + gap < fy + half) drawLine(x, y + gap, x, fy + half, ring)
+            for (paint in listOf(edge, ring)) {
+                if (y - gap > fy - half) drawLine(x, fy - half, x, y - gap, paint)
+                if (y + gap < fy + half) drawLine(x, y + gap, x, fy + half, paint)
+            }
             sun.setBounds((x - s).toInt(), (y - s).toInt(), (x + s).toInt(), (y + s).toInt())
             sun.alpha = a
             sun.draw(this)

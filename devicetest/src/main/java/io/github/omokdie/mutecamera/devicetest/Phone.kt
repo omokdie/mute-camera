@@ -48,17 +48,38 @@ class Phone {
     // ── 앱 ──
 
     fun open(clean: Boolean = true) {
-        if (clean) sh("am force-stop $APP")
-        sh("am start -W -n $APP/.MainActivity")
+        if (clean) close()
+        start()
         find(SHUTTER, 20)
         // 미리보기가 실제로 나오기 시작할 때까지 (크기 단추는 카메라가 연결돼야 나타난다)
         find(By.descStartsWith("사진 크기"), 20)
         Thread.sleep(1200)
     }
 
+    /** 앱을 연다. 'am start -W' 는 막 지운 앱을 열 때 영영 기다리는 일이 있어 쓰지 않는다. */
+    fun start() {
+        sh("am start -n $APP/.MainActivity")
+        if (!device.wait(Until.hasObject(By.pkg(APP)), 12_000)) sh("am start -n $APP/.MainActivity")
+    }
+
+    /** 앞에 떠 있는 채로 죽이면 화면 정리와 다시 열기가 꼬이므로 홈으로 나간 뒤에 */
+    private fun close() {
+        device.pressHome()
+        device.wait(Until.gone(By.pkg(APP)), 3000)
+        sh("am force-stop $APP")
+        Thread.sleep(300)
+    }
+
+    /** 앱의 기억(설정)을 지운다. 권한도 처음으로 돌아간다. */
+    fun wipe() {
+        close()
+        sh("pm clear $APP")
+        Thread.sleep(300)
+    }
+
     /** 앱의 기억(설정)을 지우되 카메라 권한은 준다. */
     fun fresh() {
-        sh("pm clear $APP")
+        wipe()
         sh("pm grant $APP android.permission.CAMERA")
         allowStorage()
     }
@@ -249,9 +270,12 @@ class Phone {
         }
     }
 
-    /** 지금 카메라를 쥐고 있는 앱들 */
-    fun cameraUsers(): List<String> = sh("dumpsys media.camera").lineSequence()
-        .filter { it.contains("Client package", ignoreCase = true) }.map { it.trim().take(200) }.toList()
+    /** 지금 앱이 카메라를 쥐고 있는가 (안드로이드의 카메라 담당에게 묻는다) */
+    fun holdsCamera(): Boolean {
+        val dump = sh("dumpsys media.camera")
+        val active = checkNotNull(Regex("""Active Camera Clients:\s*\[(.*?)\n\s*]""", RegexOption.DOT_MATCHES_ALL).find(dump)) { "카메라 목록을 읽지 못함: ${dump.take(600)}" }
+        return APP in active.groupValues[1]
+    }
 
     fun sensorDegrees(id: String) = manager.getCameraCharacteristics(id).get(CameraCharacteristics.SENSOR_ORIENTATION)!!
 

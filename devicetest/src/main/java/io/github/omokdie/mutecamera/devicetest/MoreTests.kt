@@ -67,6 +67,7 @@ class UpdateTest {
         phone.open()
         phone.tap(By.desc("이 버전 알림 닫기"))
         assertTrue(phone.device.wait(Until.gone(By.text("새 버전 9.9.9")), 3000))
+        Thread.sleep(1000)                                 // 바로 강제로 죽이면 기억이 디스크에 적히기 전일 수 있다
         phone.open()
         assertNull(phone.maybe(By.text("새 버전 9.9.9"), 3))
     }

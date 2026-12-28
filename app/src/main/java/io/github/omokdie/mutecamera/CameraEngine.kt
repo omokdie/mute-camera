@@ -354,6 +354,7 @@ class CameraEngine(
                     error.code == CameraState.ERROR_CAMERA_DISABLED -> R.string.trouble_disabled
                     error.code == CameraState.ERROR_OTHER_RECOVERABLE_ERROR -> return@observe      // 스스로 다시 연다
                     error.code == CameraState.ERROR_STREAM_CONFIG && ultraHdrOn -> { main.execute { dropUltraHdr(lens.id) }; return@observe }
+                    retry() -> return@observe
                     else -> R.string.trouble_open
                 },
             )
@@ -362,6 +363,22 @@ class CameraEngine(
             info.nightModeIndicator.observe(owner) { events.onNightHint(it == NightModeIndicator.RECOMMENDED) }
         } else events.onNightHint(false)
     }
+
+    /** 앞서 쓰던 카메라가 늦게 닫히는 것처럼 잠깐 꼬인 것일 수 있어, 못 열었다고 말하기 전에 한 번은 다시 연결해 본다. */
+    private fun retry(): Boolean {
+        if (retrying) return true
+        val now = SystemClock.elapsedRealtime()
+        if (retriedAt > 0 && now - retriedAt < 20_000) return false
+        retriedAt = now
+        retrying = true
+        handler.postDelayed({
+            retrying = false
+            if (screen.isAtLeast(Lifecycle.State.STARTED)) bind()
+        }, 1000)
+        return true
+    }
+    private var retrying = false
+    private var retriedAt = 0L
 
     private fun dropUltraHdr(lens: String) {
         prefs.setUltraHdrBroken(lens)
@@ -399,28 +416,30 @@ class CameraEngine(
     /** 야간 · HDR 을 쓸 수 있는지 알아본다. 오래 걸릴 수 있어 화면이 뜬 뒤 뒤에서 한 번만. */
     fun findModes() {
         val provider = provider ?: return
-        if (extensions != null) return
-        val future = ExtensionsManager.getInstanceAsync(owner, provider)
-        future.addListener({
-            val manager = runCatching { future.get() }.getOrNull() ?: return@addListener
-            val ids = listOf(false, true).mapNotNull { lensesOf(it).firstOrNull()?.id }
-            background.execute {
-                val found = ids.associateWith { id ->
-                    val selector = Camera2Interop.getCameraSelectorFromCameraId(id)
-                    Mode.entries.filter { runCatching { manager.isExtensionAvailable(selector, it.extension) }.getOrDefault(false) }
-                }
-                main.execute {
-                    if (owner.isDestroyed) return@execute
-                    extensions = manager
-                    modes += found
-                    finder?.let { f ->
-                        val mine = modes[lensesOf(front).firstOrNull()?.id] ?: listOf(Mode.PHOTO)
-                        finder = f.copy(modes = mine).also(events::onFinder)
-                    }
+        if (looking) return
+        looking = true
+        val ids = listOf(false, true).mapNotNull { lensesOf(it).firstOrNull()?.id }
+        background.execute {
+            // getInstanceAsync 는 이름과 달리 부른 자리에서 제조사 서비스에 연결해 본다. 처음에는 1~2초 걸리기도 해서
+            // 화면이 멈추지 않게 여기서 부른다
+            val manager = runCatching { ExtensionsManager.getInstanceAsync(owner, provider).get() }.getOrNull()
+            val found = if (manager == null) emptyMap() else ids.associateWith { id ->
+                val selector = Camera2Interop.getCameraSelectorFromCameraId(id)
+                Mode.entries.filter { runCatching { manager.isExtensionAvailable(selector, it.extension) }.getOrDefault(false) }
+            }
+            main.execute {
+                if (owner.isDestroyed) return@execute
+                if (manager == null) { looking = false; return@execute }
+                extensions = manager
+                modes += found
+                finder?.let { f ->
+                    val mine = modes[lensesOf(front).firstOrNull()?.id] ?: listOf(Mode.PHOTO)
+                    finder = f.copy(modes = mine).also(events::onFinder)
                 }
             }
-        }, main)
+        }
     }
+    private var looking = false
 
     fun flip() {
         front = !front

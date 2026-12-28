@@ -70,13 +70,26 @@ def test(name, extra=''):
                 stack = re.search(r'INSTRUMENTATION_STATUS: stack=(.*?)(?=\nINSTRUMENTATION_)', block, re.S)
                 print('\n'.join('      ' + l for l in (stack[1] if stack else block).splitlines()[:16]))
                 group(f'{name}#{method[1]} 기록', '\n'.join(l[:260] for l in log if re.search(
-                    r'MuteCamera|CameraX|CXCP|cameraserver|CameraService|Camera3|AndroidRuntime|FATAL|ANR|lowmemory|ActivityTaskManager: START|MediaProvider: (?!Restrict)', l))[-14000:])
+                    r'MuteCamera|CameraX|CXCP(?!.*(lock3AForCapture state|createCaptureRequest|Building Capture|submitt))|cameraserver|CameraService|Camera3|AndroidRuntime|FATAL|ANR|Choreographer|HWUI|OpenGLRenderer|lowmemory|ActivityTaskManager: START|MediaProvider: (?!Restrict)', l))[-14000:])
+                group(f'{name}#{method[1]} 응답 없음', frozen())
         since, last, block = time.time(), block, ''
     limit.cancel()
     if failed or not ran or not ended:
         bad.append(name)
         if not ran or not ended:
             print('  ✗ 시험이 끝까지 돌지 못함\n' + (block or last)[-1500:], flush=True)
+
+
+def frozen():
+    """'응답하지 않음' 기록에서 앱의 화면 담당(main) · 그리기 담당(RenderThread)이 무엇을 하다 멈췄는지. 읽은 기록은 지운다."""
+    out = []
+    for f in sh('ls -t /data/anr 2>/dev/null').split():
+        text = sh(f'cat /data/anr/{f}')
+        if f'Cmd line: {APP}' in text:
+            threads = re.findall(r'^"(?:main|RenderThread)".*?(?=^\s*$)', text, re.S | re.M)
+            out.append(f + '\n' + (re.search(r'Subject: .*', text) or [''])[0] + '\n' + '\n'.join(t[:2500] for t in threads[:2]))
+    sh('rm -rf /data/anr/*')
+    return '\n'.join(out)
 
 
 def tilt(x, y, z):

@@ -35,8 +35,8 @@ class CaptureTest {
 
     @Test fun a_firstRun() {
         // 권한이 없는 처음 상태에서 안내 → 허용 → 바로 찍기까지
-        phone.sh("pm clear $APP")
-        phone.sh("am start -W -n $APP/.MainActivity")
+        phone.wipe()
+        phone.start()
         phone.find(By.text("소리 없이, 화질 그대로"), 15)
         phone.shot("01_처음화면")
         phone.tap(By.text("시작하기"))
@@ -62,8 +62,8 @@ class CaptureTest {
     }
 
     @Test fun b_denied() {
-        phone.sh("pm clear $APP")
-        phone.sh("am start -W -n $APP/.MainActivity")
+        phone.wipe()
+        phone.start()
         phone.tap(By.text("시작하기"))
         answer("permission_deny_button")
         phone.find(By.text("카메라 권한이 필요해요"))
@@ -164,22 +164,22 @@ class CaptureTest {
     @Test fun f_timer() {
         phone.open()
         phone.tap(By.desc("타이머 끔"))
-        phone.find(By.desc("타이머 3초"))
+        phone.tap(By.desc("타이머 3초"))
+        phone.find(By.desc("타이머 10초"))
         val before = phone.newest()
         val at = System.currentTimeMillis()
         phone.find(SHUTTER).click()
-        phone.find(By.desc("타이머 취소"), 2)
-        Thread.sleep(900)
+        phone.find(By.desc("타이머 취소"), 6)
         phone.shot("07_타이머")
-        assertEquals("너무 일찍 찍힘", 0, phone.photosAfter(before).size)
+        if (System.currentTimeMillis() - at < 9000) assertEquals("너무 일찍 찍힘", 0, phone.photosAfter(before).size)
         phone.waitPhotos(before)
-        assertTrue(System.currentTimeMillis() - at >= 2900)
+        assertTrue(System.currentTimeMillis() - at >= 9900)
         // 취소하면 찍히지 않는다
         val again = phone.newest()
         phone.find(SHUTTER).click()
-        Thread.sleep(800)
-        phone.find(By.desc("타이머 취소"), 2).click()
-        Thread.sleep(4500)
+        phone.find(By.desc("타이머 취소"), 6).click()
+        phone.find(SHUTTER)
+        Thread.sleep(11_000)
         assertEquals(0, phone.photosAfter(again).size)
     }
 
@@ -220,18 +220,20 @@ class CaptureTest {
             "잠깐 뒤 홈" to { Thread.sleep(600); device.pressHome() },
             "바로 뒤로" to { device.pressBack() },
         )) {
+            assertTrue("쥐고 있는 것을 알아보지 못함", phone.holdsCamera())
             val before = phone.newest()
             phone.find(SHUTTER).click()
             leave()
+            if (!device.wait(Until.gone(By.pkg(APP)), 4000)) { phone.log("    느려서 단추가 먹지 않음 → 다시 홈"); device.pressHome() }
             val left = phone.waitPhotos(before, 1, 20).single()
             phone.log("찍고 $how: $left")
             assertEquals(want, left.size)
             left.decode().recycle()
             // 사진을 받은 뒤에는 카메라를 놓아 준다
             val since = System.currentTimeMillis()
-            while (phone.cameraUsers().any { APP in it } && System.currentTimeMillis() - since < 8000) Thread.sleep(200)
+            while (phone.holdsCamera() && System.currentTimeMillis() - since < 8000) Thread.sleep(200)
             phone.log("    카메라를 놓기까지 ${System.currentTimeMillis() - since}ms")
-            assertTrue("떠난 뒤에도 카메라를 쥐고 있음: ${phone.cameraUsers()}", phone.cameraUsers().none { APP in it })
+            assertFalse("떠난 뒤에도 카메라를 쥐고 있음", phone.holdsCamera())
             phone.open(clean = false)
             phone.takePhoto()
         }

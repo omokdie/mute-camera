@@ -75,6 +75,7 @@ class PhotoSaverTest {
         assertEquals("20261228_071530.jpg", row.values.getAsString(MediaStore.MediaColumns.DISPLAY_NAME))
         assertEquals("image/jpeg", row.values.getAsString(MediaStore.MediaColumns.MIME_TYPE))
         assertEquals(at, row.values.getAsLong(MediaStore.MediaColumns.DATE_TAKEN))
+        assertEquals("세워 찍은 사진의 회전값은 갤러리의 칸에도", 90, row.values.getAsInteger(MediaStore.MediaColumns.ORIENTATION))
         assertEquals("다 쓴 뒤 보이게 해야 함", 0, row.values.getAsInteger(MediaStore.MediaColumns.IS_PENDING))
         assertEquals("쓰는 동안은 숨겨야 함", listOf(1), row.pendingWhenWritten)
 
